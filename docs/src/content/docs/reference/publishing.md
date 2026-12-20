@@ -26,3 +26,9 @@ GitHub Packages needs a token even to install public packages. To make installs 
 2. Change `publishConfig.registry` in each package to `https://registry.npmjs.org`.
 3. Set up [trusted publishing](https://docs.npmjs.com/trusted-publishers) for this repository and drop `registry-url` and `NODE_AUTH_TOKEN` from the Release workflow.
 4. Remove the scope line from sites' `.npmrc`.
+
+## Dependency updates in the framework repo
+
+The framework repository runs Renovate on itself every Monday. Its PRs are approved and merged automatically by the `Renovate auto-merge` workflow, but only after CI passes on the PR's latest commit, including the unit tests, the builds, the Playwright end-to-end tests for the template and the showcase site, Lighthouse and Terraform validation. A PR that fails anything stays open for you to look at. Renovate rebases its PRs when main moves on, so each one is tested against the current main before it merges.
+
+This needs two settings in the repository: the `RENOVATE_TOKEN` secret, which also does the merge so that the push to main triggers Release and Docs, and Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".

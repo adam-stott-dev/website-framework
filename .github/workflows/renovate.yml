@@ -1,6 +1,7 @@
 name: Renovate
 
-# Opens weekly grouped dependency update PRs for the framework itself.
+# Opens weekly grouped dependency update PRs for the framework itself. They
+# merge automatically once CI passes (see renovate-automerge.yml).
 #
 # Needs a repository secret RENOVATE_TOKEN: a fine-grained GitHub token for
 # this repo with Contents, Pull requests, Issues and Workflows (read and write).

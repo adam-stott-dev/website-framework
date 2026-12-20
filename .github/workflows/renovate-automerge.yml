@@ -1,0 +1,86 @@
+name: Renovate auto-merge
+
+# Approves and merges Renovate's PRs in this repository once CI (build, type
+# checks, unit tests, Playwright end-to-end tests, Lighthouse and Terraform
+# validation) has passed on the PR's latest commit. Anything that fails stays
+# open for a person to look at.
+#
+# Runs from main's copy of this file and never checks out the PR's code.
+#
+# Needs:
+#   - the RENOVATE_TOKEN secret (already used by renovate.yml). The merge uses
+#     it, so the push to main triggers CI, Release and Docs as usual.
+#   - Settings → Actions → General → "Allow GitHub Actions to create and approve
+#     pull requests", so the approval step can approve.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: renovate-automerge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  automerge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'renovate/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Find the PR and check every check on its latest commit passed
+        id: pr
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            const { data: prs } = await github.rest.pulls.list({
+              owner, repo, state: 'open', head: `${owner}:${run.head_branch}`,
+            });
+            const pr = prs[0];
+            if (!pr) return core.notice(`No open PR for ${run.head_branch}.`);
+            if (pr.head.sha !== run.head_sha) return core.notice(`PR #${pr.number} has newer commits; waiting for their CI run.`);
+            if (pr.draft) return core.notice(`PR #${pr.number} is a draft.`);
+
+            const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: pr.head.sha, per_page: 100 });
+            const ok = ['success', 'skipped', 'neutral'];
+            const bad = checks.filter((c) => c.name !== 'automerge' && (c.status !== 'completed' || !ok.includes(c.conclusion)));
+            if (bad.length) return core.notice(`Not merging #${pr.number}: ${bad.map((c) => `${c.name} (${c.conclusion ?? c.status})`).join(', ')}.`);
+
+            core.setOutput('number', pr.number);
+            core.setOutput('sha', pr.head.sha);
+
+      - name: Approve
+        if: steps.pr.outputs.number
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.pulls.createReview({
+              ...context.repo,
+              pull_number: Number('${{ steps.pr.outputs.number }}'),
+              commit_id: '${{ steps.pr.outputs.sha }}',
+              event: 'APPROVE',
+              body: 'CI passed (build, tests, end-to-end tests). Approved automatically.',
+            });
+
+      - name: Merge
+        if: steps.pr.outputs.number
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.RENOVATE_TOKEN }}
+          script: |
+            await github.rest.pulls.merge({
+              ...context.repo,
+              pull_number: Number('${{ steps.pr.outputs.number }}'),
+              sha: '${{ steps.pr.outputs.sha }}',
+              merge_method: 'squash',
+            });

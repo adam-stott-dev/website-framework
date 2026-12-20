@@ -22,5 +22,7 @@
       ],
       "groupName": "dependencies (minor and patch)"
     }
-  ]
+  ],
+  "description": "Framework repo: Renovate's PRs are approved and merged by .github/workflows/renovate-automerge.yml once CI passes.",
+  "rebaseWhen": "behind-base-branch"
 }
