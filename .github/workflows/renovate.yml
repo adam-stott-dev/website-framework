@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      ignore_schedule:
+        description: Open PRs now instead of waiting for Monday morning
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,3 +31,4 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: 'false'
           RENOVATE_REQUIRE_CONFIG: optional
+          RENOVATE_FORCE: ${{ inputs.ignore_schedule && '{"schedule":[],"lockFileMaintenance":{"schedule":[]}}' || '' }}
