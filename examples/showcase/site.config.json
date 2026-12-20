@@ -1,0 +1,95 @@
+{
+  "$schema": "./node_modules/@adam-stott-dev/site-infra/site.config.schema.json",
+  "name": "Framework Showcase",
+  "slug": "fw-showcase",
+  "description": "An example site with every framework feature switched on, used to test the framework end to end.",
+  "domain": "showcase.example.com",
+  "locale": "en_GB",
+  "legal": {
+    "operator": "Example Ltd",
+    "contactEmail": "privacy@example.com",
+    "postalAddress": "",
+    "jurisdiction": "the United Kingdom",
+    "lastUpdated": "2026-12-20"
+  },
+  "github": {
+    "repository": "adam-stott-dev/website-framework"
+  },
+  "aws": {
+    "region": "eu-west-2",
+    "stateBucket": "fw-showcase-tfstate"
+  },
+  "cloudflare": {
+    "accountId": "00000000000000000000000000000000"
+  },
+  "environments": {
+    "dev": {
+      "siteHostname": "dev.showcase.example.com",
+      "apiHostname": "api-dev.showcase.example.com"
+    },
+    "staging": {
+      "siteHostname": "staging.showcase.example.com",
+      "apiHostname": "api-staging.showcase.example.com"
+    },
+    "prod": {
+      "siteHostname": "showcase.example.com",
+      "apiHostname": "api.showcase.example.com"
+    }
+  },
+  "features": {
+    "contactForm": {
+      "enabled": true,
+      "toEmail": "hello@showcase.example.com",
+      "fromEmail": "no-reply@showcase.example.com"
+    },
+    "search": {
+      "enabled": true
+    },
+    "analytics": {
+      "provider": "umami",
+      "umamiWebsiteId": "00000000-0000-0000-0000-000000000000"
+    },
+    "cookieConsent": {
+      "enabled": true
+    },
+    "previews": {
+      "enabled": true,
+      "hostname": "preview.showcase.example.com"
+    },
+    "maintenance": {
+      "environments": []
+    },
+    "security": {
+      "rateLimitedPaths": [
+        "/contact",
+        "/notes"
+      ],
+      "rateLimitPerTenSeconds": 5,
+      "cspExtraSources": {}
+    },
+    "monitoring": {
+      "alarmEmail": "alerts@showcase.example.com",
+      "alarmsIn": [
+        "prod"
+      ],
+      "uptimeIn": [
+        "prod",
+        "staging"
+      ],
+      "monthlyBudgetUsd": 5
+    },
+    "auth": {
+      "enabled": true
+    },
+    "database": {
+      "enabled": true
+    },
+    "i18n": {
+      "defaultLocale": "en",
+      "locales": [
+        "en",
+        "fr"
+      ]
+    }
+  }
+}

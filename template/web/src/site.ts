@@ -6,6 +6,8 @@ export const site = {
   description: config.description,
   locale: config.locale ?? 'en_GB',
   features: config.features,
+  legal: config.legal,
+  searchEnabled: config.features?.search?.enabled ?? false,
   contactEnabled: config.features?.contactForm?.enabled ?? false,
   cookieConsent: config.features?.cookieConsent?.enabled ?? false,
   analytics: (config.features?.analytics?.provider ?? 'none') as 'cloudflare' | 'umami' | 'none',

@@ -1,0 +1,87 @@
+---
+/**
+ * A cookie policy template. With the framework's defaults the site sets no
+ * cookies at all. If you add something that does, list it in `cookies` below
+ * and turn on features.cookieConsent in site.config.json.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site';
+
+interface CookieRow {
+  name: string;
+  provider: string;
+  purpose: string;
+  duration: string;
+  category: 'necessary' | 'analytics' | 'marketing';
+}
+
+/** Every cookie or similar storage the site uses. */
+const cookies: CookieRow[] = [
+  ...(site.cookieConsent
+    ? [{ name: 'site-consent-v1 (local storage)', provider: site.name, purpose: 'Remembers your cookie choices', duration: 'Until you clear it', category: 'necessary' as const }]
+    : []),
+  ...(site.features.contactForm?.enabled
+    ? [{ name: 'Cloudflare Turnstile', provider: 'Cloudflare', purpose: 'Checks that forms are sent by a person, not a bot', duration: 'Session', category: 'necessary' as const }]
+    : []),
+];
+const updated = new Intl.DateTimeFormat(site.locale.replace('_', '-'), { dateStyle: 'long' }).format(new Date(site.legal.lastUpdated));
+---
+
+<BaseLayout title="Cookie policy" description={`The cookies ${site.name} uses.`}>
+  <article class="container prose section">
+    <h1>Cookie policy</h1>
+    <p><em>Last updated {updated}</em></p>
+    <p>
+      Cookies are small files a website stores in your browser. We keep their use to a minimum: our analytics are
+      cookieless, and we don't use advertising or tracking cookies{site.cookieConsent ? ' unless you agree to them' : ''}.
+    </p>
+
+    <h2>What we use</h2>
+    {
+      cookies.length === 0 ? (
+        <p>This site sets no cookies.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Provider</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">Duration</th>
+              <th scope="col">Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cookies.map((c) => (
+              <tr>
+                <td>{c.name}</td>
+                <td>{c.provider}</td>
+                <td>{c.purpose}</td>
+                <td>{c.duration}</td>
+                <td>{c.category}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )
+    }
+
+    <h2>Your choices</h2>
+    {
+      site.cookieConsent ? (
+        <p>
+          Necessary storage is always on. Everything else waits for your consent; change your choice at any time with
+          <button type="button" class="link-button" data-reopen-consent>cookie settings</button>.
+        </p>
+      ) : (
+        <p>You can block or delete cookies in your browser's settings. The site keeps working without them.</p>
+      )
+    }
+    <p>Questions? Email <a href={`mailto:${site.legal.contactEmail}`}>{site.legal.contactEmail}</a>.</p>
+  </article>
+</BaseLayout>
+
+<script>
+  import { reopenConsent } from '@adam-stott-dev/site-astro/client';
+  for (const el of document.querySelectorAll('[data-reopen-consent]')) el.addEventListener('click', reopenConsent);
+</script>

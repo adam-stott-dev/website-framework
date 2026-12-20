@@ -28,6 +28,11 @@ export interface SiteFrameworkOptions {
       };
   /** Options passed to @astrojs/sitemap, or false to skip the sitemap. */
   sitemap?: false | Parameters<typeof sitemap>[0];
+  /**
+   * Build a Pagefind search index into /pagefind/ after the build (default true).
+   * Pages are indexed from the element marked data-pagefind-body; see <Search>.
+   */
+  search?: boolean;
 }
 
 /**
@@ -98,6 +103,18 @@ export function siteFramework(options: SiteFrameworkOptions): AstroIntegration {
             llmsTxt({ name: config.name, description: config.description, details: options.llms?.details, sections: grouped }),
           );
           logger.info('llms.txt written');
+        }
+
+        if (options.search !== false) {
+          // Static search: Pagefind indexes the built HTML into small files the
+          // browser fetches on demand, so search needs no server or service.
+          const pagefind = await import('pagefind');
+          const { index, errors } = await pagefind.createIndex({});
+          if (!index) throw new Error(`Pagefind failed: ${errors.join(', ')}`);
+          const { page_count } = await index.addDirectory({ path: fileURLToPath(dir) });
+          await index.writeFiles({ outputPath: out('pagefind') });
+          await pagefind.close();
+          logger.info(`Search index built (${page_count} pages)`);
         }
       },
     },

@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { url } from '../../lib/url';
+---
+
+<BaseLayout title="Signing in" noindex searchable={false}>
+  <section class="section container">
+    <h1>Signing you in</h1>
+    <p data-status role="status">One moment…</p>
+    <p><a href={url('/account/')}>Go to your account</a></p>
+  </section>
+</BaseLayout>
+
+<script>
+  import { accountUrl, auth } from '../../lib/auth';
+
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  if (!auth) {
+    status.textContent = 'Sign-in is not set up for this build.';
+  } else {
+    auth
+      .handleCallback()
+      .then(() => location.replace(accountUrl))
+      .catch((error: Error) => {
+        status.textContent = `Sign-in failed: ${error.message}`;
+      });
+  }
+</script>

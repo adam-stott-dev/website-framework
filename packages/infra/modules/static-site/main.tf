@@ -2,6 +2,8 @@
 # S3 website hosting (so /about/ serves /about/index.html), but its policy only
 # lets Cloudflare's IP ranges read it: visitors can't bypass Cloudflare's cache,
 # WAF and TLS. S3 bills per GB stored and per request, with no fixed fee.
+# No versioning by default: the site's source is in git, so redeploying an
+# older commit is the rollback, and there are no old copies to pay for.
 
 variable "hostname" {
   description = "The site's hostname. S3 website hosting needs the bucket to have this name."
@@ -14,14 +16,15 @@ variable "cloudflare_ipv4_cidrs" {
 }
 
 variable "versioning" {
-  description = "Keep old versions of files for rollbacks. Old versions expire after noncurrent_days."
+  description = "Keep old versions of files. Off by default: sites live in git, so a redeploy is the rollback."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "noncurrent_days" {
-  type    = number
-  default = 30
+  description = "With versioning on, how long old versions are kept."
+  type        = number
+  default     = 30
 }
 
 variable "expire_days" {
@@ -74,9 +77,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "site" {
 }
 
 resource "aws_s3_bucket_versioning" "site" {
+  count  = var.versioning ? 1 : 0
   bucket = aws_s3_bucket.site.id
   versioning_configuration {
-    status = var.versioning ? "Enabled" : "Suspended"
+    status = "Enabled"
   }
 }
 
@@ -84,14 +88,23 @@ resource "aws_s3_bucket_lifecycle_configuration" "site" {
   bucket = aws_s3_bucket.site.id
 
   rule {
-    id     = "expire-old-versions"
+    id     = "abort-incomplete-uploads"
     status = "Enabled"
     filter {}
-    noncurrent_version_expiration {
-      noncurrent_days = var.noncurrent_days
-    }
     abort_incomplete_multipart_upload {
       days_after_initiation = 1
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.versioning ? [1] : []
+    content {
+      id     = "expire-old-versions"
+      status = "Enabled"
+      filter {}
+      noncurrent_version_expiration {
+        noncurrent_days = var.noncurrent_days
+      }
     }
   }
 

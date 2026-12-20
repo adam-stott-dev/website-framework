@@ -11,6 +11,7 @@ const year = new Date().getFullYear();
     <p>&copy; {year} {site.name}</p>
     <ul>
       <li><a href={url('/privacy/')}>{t('footer.privacy')}</a></li>
+      <li><a href={url('/cookies/')}>{t('footer.cookiePolicy')}</a></li>
       {
         site.cookieConsent && (
           <li>
@@ -26,5 +27,5 @@ const year = new Date().getFullYear();
 
 <script>
   import { reopenConsent } from '@adam-stott-dev/site-astro/client';
-  document.querySelector('[data-reopen-consent]')?.addEventListener('click', reopenConsent);
+  for (const el of document.querySelectorAll('footer [data-reopen-consent]')) el.addEventListener('click', reopenConsent);
 </script>

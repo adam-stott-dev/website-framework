@@ -33,7 +33,7 @@ Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom t
 | --- | --- |
 | Zone → DNS | Edit |
 | Zone → Zone Settings | Edit |
-| Zone → Config Rules, Cache Rules, Transform Rules, Zone WAF | Edit |
+| Zone → Config Rules, Cache Rules, Transform Rules, Single Redirect, Zone WAF | Edit |
 | Zone → Cache Purge | Purge |
 | Account → Turnstile | Edit |
 | Account → Account Analytics (Web Analytics) | Edit |

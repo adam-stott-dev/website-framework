@@ -5,6 +5,13 @@
   "description": "A website built with the Astro, AWS and Cloudflare website framework.",
   "domain": "example.com",
   "locale": "en_GB",
+  "legal": {
+    "operator": "Example Ltd",
+    "contactEmail": "privacy@example.com",
+    "postalAddress": "",
+    "jurisdiction": "the United Kingdom",
+    "lastUpdated": "2026-12-20"
+  },
   "github": {
     "repository": "your-org/example-site"
   },
@@ -35,6 +42,9 @@
       "toEmail": "hello@example.com",
       "fromEmail": "no-reply@example.com"
     },
+    "search": {
+      "enabled": true
+    },
     "analytics": {
       "provider": "cloudflare",
       "umamiWebsiteId": ""
@@ -46,10 +56,25 @@
       "enabled": true,
       "hostname": "preview.example.com"
     },
+    "maintenance": {
+      "environments": []
+    },
+    "security": {
+      "rateLimitedPaths": [
+        "/contact"
+      ],
+      "rateLimitPerTenSeconds": 5,
+      "cspExtraSources": {}
+    },
     "monitoring": {
       "alarmEmail": "",
-      "alarmsIn": ["prod"],
-      "monthlyBudgetUsd": 10
+      "alarmsIn": [
+        "prod"
+      ],
+      "monthlyBudgetUsd": 10,
+      "uptimeIn": [
+        "prod"
+      ]
     },
     "auth": {
       "enabled": false
@@ -59,7 +84,9 @@
     },
     "i18n": {
       "defaultLocale": "en",
-      "locales": ["en"]
+      "locales": [
+        "en"
+      ]
     }
   }
 }

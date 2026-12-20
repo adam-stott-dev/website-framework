@@ -3,30 +3,63 @@
   "title": "Website framework site config",
   "description": "Single source of truth for a site. Read by Astro, Terraform, the deploy pipeline and the create-site script.",
   "type": "object",
-  "required": ["name", "slug", "description", "domain", "github", "aws", "environments"],
+  "required": [
+    "name",
+    "slug",
+    "description",
+    "domain",
+    "github",
+    "aws",
+    "environments"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
-    "name": { "type": "string", "minLength": 1, "description": "Human-readable site name." },
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable site name."
+    },
     "slug": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,30}[a-z0-9]$",
       "description": "Short id used to name AWS resources. Lowercase letters, digits and hyphens."
     },
-    "description": { "type": "string" },
-    "domain": { "type": "string", "description": "The Cloudflare zone, e.g. example.com." },
+    "description": {
+      "type": "string"
+    },
+    "domain": {
+      "type": "string",
+      "description": "The Cloudflare zone, e.g. example.com."
+    },
     "github": {
       "type": "object",
-      "required": ["repository"],
+      "required": [
+        "repository"
+      ],
       "properties": {
-        "repository": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "owner/repo that deploys this site." }
+        "repository": {
+          "type": "string",
+          "pattern": "^[^/]+/[^/]+$",
+          "description": "owner/repo that deploys this site."
+        }
       }
     },
     "aws": {
       "type": "object",
-      "required": ["region", "stateBucket"],
+      "required": [
+        "region",
+        "stateBucket"
+      ],
       "properties": {
-        "region": { "type": "string" },
-        "stateBucket": { "type": "string", "description": "S3 bucket that holds Terraform state. Created by infra/bootstrap." }
+        "region": {
+          "type": "string"
+        },
+        "stateBucket": {
+          "type": "string",
+          "description": "S3 bucket that holds Terraform state. Created by infra/bootstrap."
+        }
       }
     },
     "environments": {
@@ -34,10 +67,292 @@
       "minProperties": 1,
       "additionalProperties": {
         "type": "object",
-        "required": ["siteHostname", "apiHostname"],
+        "required": [
+          "siteHostname",
+          "apiHostname"
+        ],
         "properties": {
-          "siteHostname": { "type": "string" },
-          "apiHostname": { "type": "string" }
+          "siteHostname": {
+            "type": "string"
+          },
+          "apiHostname": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "locale": {
+      "type": "string",
+      "description": "Open Graph locale, e.g. en_GB."
+    },
+    "cloudflare": {
+      "type": "object",
+      "required": [
+        "accountId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
+    "legal": {
+      "type": "object",
+      "description": "Fills the privacy and cookie policy templates.",
+      "required": [
+        "operator",
+        "contactEmail",
+        "lastUpdated"
+      ],
+      "properties": {
+        "operator": {
+          "type": "string",
+          "description": "The person or company that runs the site."
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email"
+        },
+        "postalAddress": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string",
+          "description": "e.g. the United Kingdom"
+        },
+        "lastUpdated": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "Optional features. Leave one out to switch it off.",
+      "properties": {
+        "contactForm": {
+          "type": "object",
+          "required": [
+            "enabled",
+            "toEmail",
+            "fromEmail"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "toEmail": {
+              "type": "string",
+              "format": "email"
+            },
+            "fromEmail": {
+              "type": "string",
+              "format": "email",
+              "description": "Must be on the site's domain (SES sends from it)."
+            }
+          }
+        },
+        "search": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "maintenance": {
+          "type": "object",
+          "properties": {
+            "environments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Environments that show /maintenance/ instead of the site. Apply the shared stack to switch."
+            }
+          }
+        },
+        "security": {
+          "type": "object",
+          "properties": {
+            "rateLimitedPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "API paths covered by the free Cloudflare rate limiting rule, e.g. [\"/contact\"]."
+            },
+            "rateLimitPerTenSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Requests per IP per 10 seconds before Cloudflare blocks for 10 seconds."
+            },
+            "contentSecurityPolicy": {
+              "type": "string",
+              "description": "A full CSP to use instead of the generated one, or \"off\"."
+            },
+            "cspExtraSources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "script": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "img": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "font": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "connect": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "frame": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "analytics": {
+          "type": "object",
+          "required": [
+            "provider"
+          ],
+          "properties": {
+            "provider": {
+              "enum": [
+                "cloudflare",
+                "umami",
+                "none"
+              ]
+            },
+            "umamiWebsiteId": {
+              "type": "string"
+            },
+            "umamiScriptUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "cookieConsent": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "previews": {
+          "type": "object",
+          "required": [
+            "enabled",
+            "hostname"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "hostname": {
+              "type": "string"
+            }
+          }
+        },
+        "monitoring": {
+          "type": "object",
+          "properties": {
+            "alarmEmail": {
+              "type": "string",
+              "description": "Where alarms, uptime alerts and budget alerts go. Empty switches email off."
+            },
+            "alarmsIn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Environment names, e.g. [\"prod\"]."
+            },
+            "uptimeIn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Environment names, e.g. [\"prod\"]."
+            },
+            "monthlyBudgetUsd": {
+              "type": "number",
+              "minimum": 1
+            }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "database": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "i18n": {
+          "type": "object",
+          "required": [
+            "defaultLocale",
+            "locales"
+          ],
+          "properties": {
+            "defaultLocale": {
+              "type": "string"
+            },
+            "locales": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

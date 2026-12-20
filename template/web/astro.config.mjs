@@ -24,10 +24,11 @@ export default defineConfig({
     siteFramework({
       config,
       environment,
-      robots: { disallow: ['/auth/'] },
+      robots: { disallow: ['/auth/', '/search/', '/maintenance/'] },
+      search: config.features?.search?.enabled !== false,
       llms: {
         sections: { 'Blog posts': '/blog/' },
-        exclude: ['/auth/', '/privacy/'],
+        exclude: ['/auth/', '/search/', '/maintenance/', '/privacy/', '/cookies/'],
       },
     }),
   ],

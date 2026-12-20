@@ -15,6 +15,7 @@ description: Every setting in site.config.json.
 | `aws.region`, `aws.stateBucket` | Where everything lives and where Terraform state goes |
 | `cloudflare.accountId` | For Turnstile and Web Analytics |
 | `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod |
+| `legal` | `operator`, `contactEmail`, `postalAddress`, `jurisdiction`, `lastUpdated`: fills the privacy and cookie policy pages. See [Site features](../site-features/#privacy-and-cookie-policies) |
 
 ## Feature switches
 
@@ -24,7 +25,10 @@ description: Every setting in site.config.json.
 | `analytics.provider` | `cloudflare` | `cloudflare`, `umami` (set `umamiWebsiteId`) or `none` |
 | `cookieConsent` | off | Shows the consent banner. Only needed if you add cookies |
 | `previews` | on | PR previews on `hostname`, e.g. `preview.example.com/pr-12/` |
-| `monitoring` | budget only | `alarmEmail`, `alarmsIn` (default `["prod"]`), `monthlyBudgetUsd` |
+| `search` | on | Pagefind search at `/search/`. See [Site features](../site-features/#search) |
+| `maintenance` | off | `environments` that show the maintenance page. See [Site features](../site-features/#maintenance-mode) |
+| `security` | on | `rateLimitedPaths`, `rateLimitPerTenSeconds`, `contentSecurityPolicy`, `cspExtraSources`. See [Security](../security/) |
+| `monitoring` | budget only | `alarmEmail`, `alarmsIn` (default `["prod"]`), `uptimeIn` (default `["prod"]`), `monthlyBudgetUsd` |
 | `auth` | off | Cognito sign-in. See [API](../api/#signed-in-users) |
 | `database` | off | A DynamoDB table. See [API](../api/#storing-data) |
 | `i18n` | `en` only | List more `locales` to turn on Astro's i18n routing |

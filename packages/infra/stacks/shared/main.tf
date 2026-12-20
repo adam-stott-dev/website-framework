@@ -7,6 +7,16 @@ variable "config" {
   type        = any
 }
 
+variable "redirects" {
+  description = "Decoded redirects.json: [{ from, to, status? }]."
+  type = list(object({
+    from   = string
+    to     = string
+    status = optional(number, 301)
+  }))
+  default = []
+}
+
 data "cloudflare_zone" "this" {
   filter = {
     name = var.config.domain
@@ -29,15 +39,65 @@ locals {
   analytics_cf = try(local.features.analytics.provider, "none") == "cloudflare"
   alarm_email  = try(local.features.monitoring.alarmEmail, "")
   budget_usd   = try(local.features.monitoring.monthlyBudgetUsd, 0)
+  uptime_envs  = [for e in try(local.features.monitoring.uptimeIn, ["prod"]) : e if contains(keys(var.config.environments), e)]
+  uptime_urls = flatten([for e in local.uptime_envs : [
+    "https://${var.config.environments[e].siteHostname}/",
+    "https://${var.config.environments[e].apiHostname}/health",
+  ]])
+
+  maintenance_hosts = [for e in try(local.features.maintenance.environments, []) : var.config.environments[e].siteHostname if contains(keys(var.config.environments), e)]
+
+  # Content Security Policy for site pages. Built from the features in use;
+  # add sources with features.security.cspExtraSources, or replace it all with
+  # features.security.contentSecurityPolicy.
+  analytics   = try(local.features.analytics.provider, "none")
+  umami_host  = try(regex("^https://[^/]+", local.features.analytics.umamiScriptUrl), "https://cloud.umami.is")
+  csp_extra   = try(local.features.security.cspExtraSources, {})
+  api_origins = [for h in local.api_hosts : "https://${h}"]
+  csp_sources = {
+    "default-src" = ["'self'"]
+    "script-src" = concat(
+      ["'self'", "'wasm-unsafe-eval'"], # wasm: Pagefind search
+      local.contact_on ? ["https://challenges.cloudflare.com"] : [],
+      local.analytics_cf ? ["https://static.cloudflareinsights.com"] : [],
+      local.analytics == "umami" ? [local.umami_host] : [],
+      try(local.csp_extra.script, []),
+    )
+    "style-src" = concat(["'self'", "'unsafe-inline'"], try(local.csp_extra.style, []))
+    "img-src"   = concat(["'self'", "data:", "https:"], try(local.csp_extra.img, []))
+    "font-src"  = concat(["'self'", "data:"], try(local.csp_extra.font, []))
+    "connect-src" = concat(
+      ["'self'"],
+      local.api_origins,
+      local.analytics_cf ? ["https://cloudflareinsights.com"] : [],
+      local.analytics == "umami" ? [local.umami_host, "https://api-gateway.umami.dev"] : [],
+      try(local.features.auth.enabled, false) ? ["https://*.amazoncognito.com"] : [],
+      try(local.csp_extra.connect, []),
+    )
+    "frame-src"       = concat(local.contact_on ? ["https://challenges.cloudflare.com"] : [], try(local.csp_extra.frame, []))
+    "frame-ancestors" = ["'self'"]
+    "form-action"     = concat(["'self'"], try(local.features.auth.enabled, false) ? ["https://*.amazoncognito.com"] : [])
+    "base-uri"        = ["'self'"]
+    "object-src"      = ["'none'"]
+  }
+  csp_custom = try(local.features.security.contentSecurityPolicy, null)
+  csp = local.csp_custom != null && local.csp_custom != "off" ? local.csp_custom : join("; ", concat(
+    [for k, v in local.csp_sources : "${k} ${join(" ", v)}" if length(v) > 0],
+    ["upgrade-insecure-requests"],
+  ))
 }
 
 module "zone" {
-  source              = "../../modules/cloudflare-zone"
-  zone_id             = data.cloudflare_zone.this.id
-  site_hostnames      = local.site_hosts
-  api_hostnames       = local.api_hosts
-  indexable_hostnames = local.prod_hosts
-  rate_limited_paths  = local.contact_on ? ["/contact"] : []
+  source                  = "../../modules/cloudflare-zone"
+  zone_id                 = data.cloudflare_zone.this.id
+  site_hostnames          = local.site_hosts
+  api_hostnames           = local.api_hosts
+  indexable_hostnames     = local.prod_hosts
+  rate_limited_paths      = try(local.features.security.rateLimitedPaths, local.contact_on ? ["/contact"] : [])
+  rate_limit_requests     = try(local.features.security.rateLimitPerTenSeconds, 5)
+  content_security_policy = try(local.features.security.contentSecurityPolicy, "") == "off" ? null : local.csp
+  redirects               = var.redirects
+  maintenance_hostnames   = local.maintenance_hosts
 }
 
 module "email" {
@@ -64,6 +124,16 @@ module "analytics" {
   source     = "../../modules/web-analytics"
   account_id = var.config.cloudflare.accountId
   zone_id    = data.cloudflare_zone.this.id
+}
+
+module "uptime" {
+  count       = local.alarm_email != "" && length(local.uptime_urls) > 0 ? 1 : 0
+  source      = "../../modules/uptime-check"
+  name        = local.slug
+  site_name   = var.config.name
+  urls        = local.uptime_urls
+  alarm_email = local.alarm_email
+  tags        = local.tags
 }
 
 module "budget" {
@@ -97,4 +167,8 @@ output "turnstile_secret_parameter_arn" {
 output "cloudflare_analytics_token" {
   value     = length(module.analytics) > 0 ? module.analytics[0].site_token : null
   sensitive = false
+}
+
+output "content_security_policy" {
+  value = module.zone.content_security_policy
 }

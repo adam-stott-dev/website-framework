@@ -1,0 +1,77 @@
+---
+import Seo from '@adam-stott-dev/site-astro/components/Seo.astro';
+import Analytics from '@adam-stott-dev/site-astro/components/Analytics.astro';
+import CookieConsent from '@adam-stott-dev/site-astro/components/CookieConsent.astro';
+import SkipLink from '@adam-stott-dev/site-astro/components/SkipLink.astro';
+import '@adam-stott-dev/site-astro/styles/tokens.css';
+import '@adam-stott-dev/site-astro/styles/base.css';
+import '../styles/theme.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { url } from '../lib/url';
+import { site } from '../site';
+import ogDefault from '../assets/hero.png';
+
+interface Props {
+  /** Page title without the site name. Omit on the home page. */
+  title?: string;
+  description?: string;
+  image?: string;
+  imageAlt?: string;
+  type?: 'website' | 'article';
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noindex?: boolean;
+  /** Include this page in site search (Pagefind). */
+  searchable?: boolean;
+  /** Other language versions of this page, e.g. { en: '/about/', fr: '/fr/about/' }. */
+  alternates?: Record<string, string>;
+}
+
+const { title, description = site.description, image = ogDefault.src, imageAlt, type, jsonLd, noindex, searchable = true, alternates } = Astro.props;
+const lang = Astro.currentLocale ?? site.locale.split('_')[0];
+const prod = import.meta.env.PUBLIC_DEPLOY_ENV === 'prod';
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo
+      title={title}
+      description={description}
+      siteName={site.name}
+      image={image}
+      imageAlt={imageAlt}
+      type={type}
+      locale={lang === site.locale.split('_')[0] ? site.locale : lang}
+      alternates={alternates}
+      jsonLd={jsonLd}
+      noindex={noindex || !prod}
+    />
+    <meta name="theme-color" content="#2251d1" />
+    <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <link rel="manifest" href={url('/site.webmanifest')} />
+    <link rel="sitemap" href={url('/sitemap-index.xml')} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={url('/rss.xml')} />
+    <slot name="head" />
+    {
+      prod && (
+        <Analytics
+          provider={site.analytics}
+          cloudflareToken={import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN}
+          umamiWebsiteId={import.meta.env.PUBLIC_UMAMI_WEBSITE_ID ?? site.features?.analytics?.umamiWebsiteId}
+        />
+      )
+    }
+  </head>
+  <body>
+    <SkipLink />
+    <Header />
+    <main id="main" tabindex="-1" data-pagefind-body={searchable ? '' : undefined}>
+      <slot />
+    </main>
+    <Footer />
+    {site.cookieConsent && <CookieConsent policyHref={url('/privacy/')} />}
+  </body>
+</html>

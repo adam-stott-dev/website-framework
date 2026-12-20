@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const pages = ['/', '/about/', '/blog/', '/contact/', '/privacy/'];
+const pages = ['/', '/about/', '/blog/', '/contact/', '/privacy/', '/cookies/', '/search/', '/maintenance/'];
 
 for (const path of pages) {
   test(`${path} loads with a title, one h1 and no accessibility violations`, async ({ page }) => {
@@ -35,6 +35,9 @@ test('the contact form checks fields before sending', async ({ page }) => {
   await page.goto('/contact/');
   const form = page.locator('form[data-contact-form]');
   test.skip((await form.count()) === 0, 'contact form is switched off');
+  // The cookie banner (when switched on) can cover the form on small screens.
+  const reject = page.getByRole('region', { name: 'Cookie preferences' }).getByRole('button', { name: 'Reject all' });
+  if (await reject.isVisible()) await reject.click();
   await page.getByLabel('Email').fill('not-an-email');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('[data-error-for="name"]')).not.toBeEmpty();
@@ -46,4 +49,18 @@ test('SEO files are generated', async ({ request }) => {
     const res = await request.get(file);
     expect(res.status(), file).toBe(200);
   }
+});
+
+test('search finds blog posts', async ({ page }) => {
+  await page.goto('/search/');
+  const input = page.getByRole('searchbox').or(page.locator('.pagefind-ui__search-input'));
+  test.skip((await page.locator('[data-site-search]').count()) === 0, 'search is switched off');
+  await input.first().fill('welcome');
+  await expect(page.locator('.pagefind-ui__result-link').first()).toContainText('Welcome');
+});
+
+test('unknown pages show the 404 page', async ({ page }) => {
+  const response = await page.goto('/no-such-page/');
+  expect(response?.status()).toBe(404);
+  await expect(page.locator('h1')).toHaveText('Page not found');
 });

@@ -1,0 +1,36 @@
+---
+import { t } from '../i18n/ui';
+import { pathWithoutBase, url } from '../lib/url';
+import { site } from '../site';
+
+const current = pathWithoutBase(Astro.url.pathname);
+const isCurrent = (href: string) => (href === '/' ? current === '/' : current.startsWith(href));
+---
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href={url('/')}>{site.name}</a>
+    <nav aria-label={t('nav.label')}>
+      <ul>
+        {
+          site.nav.map((item) => (
+            <li>
+              <a href={url(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        {
+          site.searchEnabled && (
+            <li>
+              <a href={url('/search/')} aria-current={isCurrent('/search/') ? 'page' : undefined}>
+                Search
+              </a>
+            </li>
+          )
+        }
+      </ul>
+    </nav>
+  </div>
+</header>

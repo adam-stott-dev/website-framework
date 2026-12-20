@@ -25,6 +25,8 @@ terraform {
 
 locals {
   config = jsondecode(file("${path.module}/../../site.config.json"))
+  # Redirects for moved pages, applied by Cloudflare. See redirects.json.
+  redirects = try(jsondecode(file("${path.module}/../../redirects.json")).redirects, [])
 }
 
 provider "aws" {
@@ -38,8 +40,9 @@ provider "aws" {
 provider "cloudflare" {}
 
 module "shared" {
-  source = "../../node_modules/@adam-stott-dev/site-infra/stacks/shared"
-  config = local.config
+  source    = "../../node_modules/@adam-stott-dev/site-infra/stacks/shared"
+  config    = local.config
+  redirects = local.redirects
 }
 
 output "zone_id" {
@@ -64,4 +67,8 @@ output "turnstile_secret_parameter_arn" {
 
 output "cloudflare_analytics_token" {
   value = module.shared.cloudflare_analytics_token
+}
+
+output "content_security_policy" {
+  value = module.shared.content_security_policy
 }

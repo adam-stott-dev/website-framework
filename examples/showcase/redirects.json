@@ -1,0 +1,13 @@
+{
+  "$comment": "Redirects applied by Cloudflare on every site hostname. `from` is a path, or ends in * to match everything under it ($1 in `to` is the matched part, written ${1}). `to` is a path or a full URL. `status` defaults to 301. The Cloudflare free plan allows 10 redirect rules in total, one of which maintenance mode uses. Example: { \"from\": \"/old-about\", \"to\": \"/about/\" } or { \"from\": \"/news/*\", \"to\": \"/blog/${1}\" }.",
+  "redirects": [
+    {
+      "from": "/old-about",
+      "to": "/about/"
+    },
+    {
+      "from": "/news/*",
+      "to": "/blog/${1}"
+    }
+  ]
+}

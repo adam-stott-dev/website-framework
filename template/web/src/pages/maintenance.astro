@@ -1,0 +1,17 @@
+---
+/**
+ * Shown while maintenance mode is on: list the environment under
+ * features.maintenance.environments in site.config.json and deploy. Cloudflare
+ * then sends every page on that hostname here until you remove it again.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site';
+---
+
+<BaseLayout title="Down for maintenance" description={`${site.name} is being updated.`} noindex searchable={false}>
+  <section class="container prose section">
+    <h1>We'll be back soon</h1>
+    <p>{site.name} is down for planned maintenance. Please try again in a little while.</p>
+    {site.legal?.contactEmail && <p>Need us urgently? Email <a href={`mailto:${site.legal.contactEmail}`}>{site.legal.contactEmail}</a>.</p>}
+  </section>
+</BaseLayout>

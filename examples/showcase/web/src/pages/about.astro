@@ -1,0 +1,21 @@
+---
+import Accordion from '@adam-stott-dev/site-astro/components/Accordion.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+---
+
+<BaseLayout title="About" description="Who we are and what this site is for.">
+  <article class="container prose section">
+    <h1>About</h1>
+    <p>Replace this page with your own story. Each file in <code>web/src/pages</code> becomes a page on the site.</p>
+
+    <h2>Questions</h2>
+    <Accordion
+      faqSchema
+      items={[
+        { question: 'How is this site built?', answer: 'With Astro, served from Amazon S3 through Cloudflare, with a small AWS Lambda API.' },
+        { question: 'How do I get in touch?', answer: `Use the <a href="${url('/contact/')}">contact form</a>.` },
+      ]}
+    />
+  </article>
+</BaseLayout>

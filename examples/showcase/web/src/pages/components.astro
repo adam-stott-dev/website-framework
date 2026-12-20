@@ -1,0 +1,47 @@
+---
+import Accordion from '@adam-stott-dev/site-astro/components/Accordion.astro';
+import Alert from '@adam-stott-dev/site-astro/components/Alert.astro';
+import Breadcrumbs from '@adam-stott-dev/site-astro/components/Breadcrumbs.astro';
+import Button from '@adam-stott-dev/site-astro/components/Button.astro';
+import Card from '@adam-stott-dev/site-astro/components/Card.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+---
+
+<BaseLayout title="Components" description="Every component in the framework, on one page, so the end-to-end tests can check them for accessibility.">
+  <section class="section container">
+    <Breadcrumbs items={[{ name: 'Home', href: url('/') }, { name: 'Components', href: url('/components/') }]} />
+    <h1>Components</h1>
+    <p class="lead">Every shared component, as a site would use it.</p>
+
+    <h2>Buttons</h2>
+    <div class="actions">
+      <Button>Primary</Button>
+      <Button variant="secondary">Secondary</Button>
+      <Button variant="ghost">Ghost</Button>
+      <Button size="sm">Small</Button>
+      <Button size="lg" href={url('/contact/')}>Large link</Button>
+    </div>
+
+    <h2>Alerts</h2>
+    <Alert title="Information">Something worth knowing.</Alert>
+    <Alert tone="success" title="Saved">Your changes are saved.</Alert>
+    <Alert tone="warning" title="Check this">This needs a second look.</Alert>
+    <Alert tone="danger" title="Something went wrong">Please try again.</Alert>
+
+    <h2>Cards</h2>
+    <div class="grid">
+      <Card title="A linked card" headingLevel={3} href={url('/blog/')}><p>The whole card is a link.</p></Card>
+      <Card title="A plain card" headingLevel={3}><p>Cards work without links too.</p></Card>
+    </div>
+
+    <h2>Questions</h2>
+    <Accordion
+      faqSchema
+      items={[
+        { question: 'Does this work without JavaScript?', answer: '<p>Yes. It is built on the details element.</p>' },
+        { question: 'Is the FAQ schema added?', answer: '<p>Yes, when <code>faqSchema</code> is set.</p>' },
+      ]}
+    />
+  </section>
+</BaseLayout>

@@ -1,7 +1,8 @@
 name: CI
 
 # Builds and tests the framework packages, then builds and tests the starter
-# site template against them, so a package change that breaks sites fails here.
+# template and the showcase example site (every feature switched on) against
+# them, so a package change that breaks sites fails here.
 on:
   pull_request:
   push:
@@ -32,8 +33,8 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
-      - name: Build the template site and docs
-        run: pnpm build:template && pnpm build:docs
+      - name: Build the template, the showcase site and the docs
+        run: pnpm build:template && pnpm build:showcase && pnpm build:docs
       - name: Pack the create-site CLI
         run: pnpm --filter @adam-stott-dev/create-site pack --pack-destination "$RUNNER_TEMP"
       - name: Create a site from the template
@@ -45,6 +46,10 @@ jobs:
         run: pnpm --dir template test:e2e
       - name: Lighthouse (template)
         run: pnpm --dir template lighthouse
+      - name: Playwright tests (showcase)
+        run: pnpm --dir examples/showcase test:e2e
+      - name: Lighthouse (showcase)
+        run: pnpm --dir examples/showcase lighthouse
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -52,6 +57,8 @@ jobs:
           path: |
             template/playwright-report/
             template/.lighthouseci/
+            examples/showcase/playwright-report/
+            examples/showcase/.lighthouseci/
           retention-days: 14
 
   terraform:
@@ -69,11 +76,11 @@ jobs:
         with:
           terraform_wrapper: false
       - name: Format
-        run: terraform fmt -check -recursive packages/infra template/infra
-      - name: Validate every module and the template's stacks
+        run: terraform fmt -check -recursive packages/infra template/infra examples/showcase/infra
+      - name: Validate every module and stack, and the template's and showcase's roots
         run: |
-          mkdir -p template/api/dist && touch template/api/dist/index.mjs
-          for dir in packages/infra/modules/* template/infra/*; do
+          for api in template/api examples/showcase/api; do mkdir -p "$api/dist" && touch "$api/dist/index.mjs"; done
+          for dir in packages/infra/modules/* packages/infra/stacks/* template/infra/* examples/showcase/infra/*; do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false > /dev/null
             terraform -chdir="$dir" validate

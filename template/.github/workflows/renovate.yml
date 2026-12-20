@@ -1,0 +1,30 @@
+name: Renovate
+
+# Opens dependency update PRs: framework packages as soon as a new version is
+# published, everything else grouped weekly. CI checks each PR before you merge.
+#
+# Needs a repository secret RENOVATE_TOKEN: a fine-grained GitHub token for
+# this repo with Contents, Pull requests, Issues and Workflows (read and write),
+# plus a classic token's read:packages if your packages are private.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: renovatebot/github-action@v41
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: 'false'
+          RENOVATE_REQUIRE_CONFIG: optional
+          RENOVATE_SECRETS: '{"RENOVATE_TOKEN": "${{ secrets.RENOVATE_TOKEN }}"}'

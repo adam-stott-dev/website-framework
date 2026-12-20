@@ -1,0 +1,25 @@
+---
+import Search from '@adam-stott-dev/site-astro/components/Search.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+import { site } from '../site';
+---
+
+<BaseLayout title="Page not found" noindex searchable={false}>
+  <section class="container prose section stack">
+    <h1>Page not found</h1>
+    <p>Sorry, we couldn't find that page. It may have moved, or the link may be wrong.</p>
+    {
+      site.searchEnabled && (
+        <>
+          <h2>Search the site</h2>
+          <Search base={import.meta.env.BASE_URL} devNotice={false} />
+        </>
+      )
+    }
+    <h2>Try one of these</h2>
+    <ul>
+      {site.nav.map((item) => <li><a href={url(item.href)}>{item.label}</a></li>)}
+    </ul>
+  </section>
+</BaseLayout>

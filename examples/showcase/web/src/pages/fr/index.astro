@@ -1,0 +1,19 @@
+---
+import Button from '@adam-stott-dev/site-astro/components/Button.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { t } from '../../i18n/ui';
+import { url } from '../../lib/url';
+
+const locale = Astro.currentLocale ?? 'fr';
+---
+
+<BaseLayout title="Accueil" description="Un site d'exemple qui active toutes les fonctionnalités du framework." alternates={{ en: url('/'), fr: url('/fr/'), 'x-default': url('/') }}>
+  <section class="hero container">
+    <h1>Vitrine du framework</h1>
+    <p class="lead">Un site d'exemple qui active toutes les fonctionnalités du framework, pour le tester de bout en bout.</p>
+    <div class="actions">
+      <Button href={url('/contact/')}>{t('home.contact', locale)}</Button>
+      <Button href={url('/')} variant="secondary" hreflang="en" lang="en">English</Button>
+    </div>
+  </section>
+</BaseLayout>

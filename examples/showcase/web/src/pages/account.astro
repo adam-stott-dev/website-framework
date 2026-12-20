@@ -1,0 +1,87 @@
+---
+import Alert from '@adam-stott-dev/site-astro/components/Alert.astro';
+import Button from '@adam-stott-dev/site-astro/components/Button.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Your account" description="Sign in to keep private notes, stored in DynamoDB." noindex searchable={false}>
+  <section class="section container" data-account>
+    <h1>Your account</h1>
+
+    <div data-signed-out>
+      <p>Sign in with Cognito to keep private notes. Notes are stored in DynamoDB and only you can read them.</p>
+      <Button data-sign-in>Sign in</Button>
+    </div>
+
+    <div data-signed-in hidden>
+      <p>Signed in as <strong data-email></strong>.</p>
+      <form class="stack" data-note-form>
+        <div class="field">
+          <label for="note">New note</label>
+          <textarea id="note" name="text" rows="3" maxlength="500" required></textarea>
+        </div>
+        <div class="actions">
+          <Button type="submit">Save note</Button>
+          <Button variant="secondary" data-sign-out>Sign out</Button>
+        </div>
+      </form>
+      <h2>Your notes</h2>
+      <ul data-notes></ul>
+    </div>
+
+    <div data-error hidden>
+      <Alert tone="danger" title="Something went wrong"><span data-error-text></span></Alert>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { api, auth } from '../lib/auth';
+
+  const root = document.querySelector<HTMLElement>('[data-account]')!;
+  const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+
+  function showError(message: string) {
+    $('[data-error-text]').textContent = message;
+    $('[data-error]').hidden = false;
+  }
+
+  async function loadNotes() {
+    const { notes } = await api.call('listNotes');
+    const list = $('[data-notes]');
+    list.replaceChildren(
+      ...notes.map((note) => {
+        const li = document.createElement('li');
+        li.textContent = note.text;
+        return li;
+      }),
+    );
+  }
+
+  $('[data-sign-in]').addEventListener('click', () => {
+    if (!auth) return showError('Sign-in is not set up for this build (PUBLIC_COGNITO_DOMAIN is missing).');
+    void auth.signIn();
+  });
+
+  const signedIn = auth;
+  const user = signedIn?.user();
+  if (signedIn && user) {
+    $('[data-signed-out]').hidden = true;
+    $('[data-signed-in]').hidden = false;
+    $('[data-email]').textContent = user.email ?? user.id;
+    $('[data-sign-out]').addEventListener('click', () => signedIn.signOut());
+    $<HTMLFormElement>('[data-note-form]').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      const text = String(new FormData(form).get('text') ?? '');
+      try {
+        await api.call('addNote', { text });
+        form.reset();
+        await loadNotes();
+      } catch (error) {
+        showError((error as Error).message);
+      }
+    });
+    loadNotes().catch((error: Error) => showError(error.message));
+  }
+</script>

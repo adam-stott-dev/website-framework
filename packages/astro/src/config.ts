@@ -11,15 +11,34 @@ export interface SiteConfig {
   aws: { region: string; stateBucket: string };
   cloudflare: { accountId: string };
   environments: Record<string, { siteHostname: string; apiHostname: string }>;
+  legal?: SiteLegal;
   features?: SiteFeatures;
+}
+
+/** Details the privacy and cookie policy templates fill in. */
+export interface SiteLegal {
+  operator: string;
+  contactEmail: string;
+  postalAddress?: string;
+  jurisdiction?: string;
+  lastUpdated: string;
 }
 
 export interface SiteFeatures {
   contactForm?: { enabled: boolean; toEmail: string; fromEmail: string };
+  search?: { enabled: boolean };
+  maintenance?: { environments: string[] };
+  security?: {
+    rateLimitedPaths?: string[];
+    rateLimitPerTenSeconds?: number;
+    /** A full Content-Security-Policy to use instead of the generated one, or "off". */
+    contentSecurityPolicy?: string;
+    cspExtraSources?: Partial<Record<'script' | 'style' | 'img' | 'font' | 'connect' | 'frame', string[]>>;
+  };
   analytics?: { provider: 'cloudflare' | 'umami' | 'none'; umamiWebsiteId?: string; umamiScriptUrl?: string };
   cookieConsent?: { enabled: boolean };
   previews?: { enabled: boolean; hostname: string };
-  monitoring?: { alarmEmail: string; alarmsIn?: string[]; monthlyBudgetUsd?: number };
+  monitoring?: { alarmEmail: string; alarmsIn?: string[]; uptimeIn?: string[]; monthlyBudgetUsd?: number };
   auth?: { enabled: boolean };
   database?: { enabled: boolean };
   i18n?: { defaultLocale: string; locales: string[] };

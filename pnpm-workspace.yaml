@@ -4,6 +4,9 @@ packages:
   - template/web
   - template/api
   - docs
+  - examples/*
+  - examples/*/web
+  - examples/*/api
 
 onlyBuiltDependencies:
   - esbuild

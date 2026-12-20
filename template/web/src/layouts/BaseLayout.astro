@@ -21,14 +21,19 @@ interface Props {
   type?: 'website' | 'article';
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   noindex?: boolean;
+  /** Include this page in site search (Pagefind). */
+  searchable?: boolean;
+  /** Other language versions of this page, e.g. { en: '/about/', fr: '/fr/about/' }. */
+  alternates?: Record<string, string>;
 }
 
-const { title, description = site.description, image = ogDefault.src, imageAlt, type, jsonLd, noindex } = Astro.props;
+const { title, description = site.description, image = ogDefault.src, imageAlt, type, jsonLd, noindex, searchable = true, alternates } = Astro.props;
+const lang = Astro.currentLocale ?? site.locale.split('_')[0];
 const prod = import.meta.env.PUBLIC_DEPLOY_ENV === 'prod';
 ---
 
 <!doctype html>
-<html lang={site.locale.split('_')[0]}>
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -39,7 +44,8 @@ const prod = import.meta.env.PUBLIC_DEPLOY_ENV === 'prod';
       image={image}
       imageAlt={imageAlt}
       type={type}
-      locale={site.locale}
+      locale={lang === site.locale.split('_')[0] ? site.locale : lang}
+      alternates={alternates}
       jsonLd={jsonLd}
       noindex={noindex || !prod}
     />
@@ -62,7 +68,7 @@ const prod = import.meta.env.PUBLIC_DEPLOY_ENV === 'prod';
   <body>
     <SkipLink />
     <Header />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" data-pagefind-body={searchable ? '' : undefined}>
       <slot />
     </main>
     <Footer />

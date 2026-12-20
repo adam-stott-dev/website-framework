@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/London",
+  "schedule": ["before 9am on monday"],
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 9am on monday"] },
+  "hostRules": [{ "matchHost": "npm.pkg.github.com", "hostType": "npm", "token": "{{ secrets.RENOVATE_TOKEN }}" }],
+  "packageRules": [
+    {
+      "description": "Framework releases arrive as one PR as soon as they're published",
+      "matchPackageNames": ["@adam-stott-dev/**"],
+      "groupName": "website framework",
+      "schedule": ["at any time"],
+      "labels": ["framework"]
+    },
+    {
+      "description": "Everything else: one grouped PR a week for minor and patch updates",
+      "matchPackageNames": ["!@adam-stott-dev/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dependencies (minor and patch)"
+    },
+    {
+      "description": "Reusable workflows from the framework repo follow main",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["adam-stott-dev/website-framework"],
+      "enabled": false
+    }
+  ]
+}

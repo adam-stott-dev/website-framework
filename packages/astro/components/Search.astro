@@ -1,0 +1,81 @@
+---
+/**
+ * Site search with Pagefind: a static index built at deploy time, searched in
+ * the browser. No server, no service, no cost. Only content inside an element
+ * with data-pagefind-body is indexed (the layouts put it on <main>).
+ */
+export interface Props {
+  /** Where the site is served from, e.g. import.meta.env.BASE_URL. */
+  base?: string;
+  placeholder?: string;
+  /** Show a short note instead in `astro dev`, where the index doesn't exist yet. */
+  devNotice?: boolean;
+}
+
+const { base = '/', placeholder = 'Search this site', devNotice = true } = Astro.props;
+const root = base.endsWith('/') ? base : `${base}/`;
+---
+
+<div class="site-search" data-site-search data-base={root} data-placeholder={placeholder}>
+  <noscript>Search needs JavaScript.</noscript>
+</div>
+{
+  import.meta.env.DEV && devNotice && (
+    <p class="site-search__dev">Search works after a build (pnpm build && pnpm preview): the index is created then.</p>
+  )
+}
+<link rel="stylesheet" href={`${root}pagefind/pagefind-ui.css`} />
+<script is:inline src={`${root}pagefind/pagefind-ui.js`} defer></script>
+
+<script>
+  declare global {
+    interface Window {
+      PagefindUI?: new (options: Record<string, unknown>) => unknown;
+    }
+  }
+
+  function start() {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-site-search]')) {
+      if (el.dataset.ready || !window.PagefindUI) continue;
+      el.dataset.ready = 'true';
+      const base = el.dataset.base ?? '/';
+      new window.PagefindUI({
+        element: el,
+        bundlePath: `${base}pagefind/`,
+        baseUrl: base,
+        showSubResults: true,
+        showImages: false,
+        resetStyles: false,
+        translations: { placeholder: el.dataset.placeholder },
+      });
+      const params = new URLSearchParams(location.search);
+      const q = params.get('q');
+      if (q) {
+        const input = el.querySelector<HTMLInputElement>('input');
+        if (input) {
+          input.value = q;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    }
+  }
+
+  if (window.PagefindUI) start();
+  else window.addEventListener('load', start);
+</script>
+
+<style is:global>
+  .site-search {
+    --pagefind-ui-primary: var(--color-brand);
+    --pagefind-ui-text: var(--color-text);
+    --pagefind-ui-background: var(--color-bg);
+    --pagefind-ui-border: var(--color-border);
+    --pagefind-ui-tag: var(--color-surface);
+    --pagefind-ui-border-radius: var(--radius-md);
+    --pagefind-ui-font: var(--font-sans);
+  }
+  .site-search__dev {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+</style>

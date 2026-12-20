@@ -8,6 +8,7 @@ export const ui = {
     'nav.label': 'Main',
     'footer.cookies': 'Cookie settings',
     'footer.privacy': 'Privacy',
+    'footer.cookiePolicy': 'Cookies',
     'blog.readMore': 'Read more',
     'blog.published': 'Published',
   },

@@ -21,7 +21,7 @@ variable "indexable_hostnames" {
 }
 
 variable "rate_limited_paths" {
-  description = "API paths with a per-IP rate limit, such as the contact form."
+  description = "Paths with a per-IP rate limit, such as API routes that send email or write data. The free plan matches on path only."
   type        = list(string)
   default     = ["/contact"]
 }
@@ -30,6 +30,27 @@ variable "rate_limit_requests" {
   description = "Requests allowed per IP per 10 seconds on rate-limited paths (the free plan counts over 10 seconds)."
   type        = number
   default     = 5
+}
+
+variable "redirects" {
+  description = "Redirects for site hosts. `from` is a path, or a path ending in * to match everything under it (the matched part replaces $${1} in `to`). The free plan allows 10 redirect rules, one of which maintenance mode uses."
+  type = list(object({
+    from   = string
+    to     = string
+    status = optional(number, 301)
+  }))
+  default = []
+}
+
+variable "maintenance_hostnames" {
+  description = "Site hostnames in maintenance mode: every page redirects (302) to maintenance_path until this is empty again."
+  type        = list(string)
+  default     = []
+}
+
+variable "maintenance_path" {
+  type    = string
+  default = "/maintenance/"
 }
 
 variable "manage_zone_settings" {
@@ -191,7 +212,7 @@ resource "cloudflare_ruleset" "waf" {
 # Per-IP rate limit on API paths that send email or write data. The free plan
 # allows one rule with a 10-second window.
 resource "cloudflare_ruleset" "rate_limit" {
-  count       = length(var.rate_limited_paths) > 0 && length(var.api_hostnames) > 0 ? 1 : 0
+  count       = length(var.rate_limited_paths) > 0 ? 1 : 0
   zone_id     = var.zone_id
   name        = "Website framework: rate limits"
   description = "Slow down floods of form submissions"
@@ -200,8 +221,10 @@ resource "cloudflare_ruleset" "rate_limit" {
   rules = [{
     ref         = "api_write_paths"
     description = "Limit form posts per IP"
-    expression  = "(http.host in {${local.api_set}} and http.request.uri.path in {${local.path_set}})"
-    action      = "block"
+    # The free plan only allows the path in rate limit expressions, so this also
+    # covers the same paths on site hosts, where nothing real lives at them.
+    expression = "(http.request.uri.path in {${local.path_set}})"
+    action     = "block"
     ratelimit = {
       characteristics     = ["cf.colo.id", "ip.src"]
       period              = 10
@@ -210,4 +233,63 @@ resource "cloudflare_ruleset" "rate_limit" {
     }
     enabled = true
   }]
+}
+
+# Redirects (for moving an old site) and maintenance mode share Cloudflare's
+# single-redirect phase. Rules run in order and the first match wins, so
+# maintenance comes first.
+locals {
+  maint_set = join(" ", [for h in var.maintenance_hostnames : "${local.quote}${h}${local.quote}"])
+
+  maintenance_rules = length(var.maintenance_hostnames) == 0 ? [] : [{
+    ref         = "maintenance_mode"
+    description = "Maintenance mode"
+    expression  = "(http.host in {${local.maint_set}} and not starts_with(http.request.uri.path, \"${var.maintenance_path}\") and not starts_with(http.request.uri.path, \"/_astro/\") and http.request.uri.path ne \"/favicon.svg\")"
+    action      = "redirect"
+    action_parameters = {
+      from_value = {
+        status_code           = 302
+        preserve_query_string = false
+        target_url            = { expression = "concat(\"https://\", http.host, \"${var.maintenance_path}\")" }
+      }
+    }
+    enabled = true
+  }]
+
+  redirect_rules = [for i, r in var.redirects : {
+    ref         = "redirect_${i}"
+    description = "Redirect ${r.from}"
+    expression = endswith(r.from, "*") ? (
+      "(http.host in {${local.site_set}} and http.request.uri.path wildcard \"${r.from}\")"
+      ) : (
+      "(http.host in {${local.site_set}} and http.request.uri.path eq \"${r.from}\")"
+    )
+    action = "redirect"
+    action_parameters = {
+      from_value = {
+        status_code           = r.status
+        preserve_query_string = true
+        target_url = startswith(r.to, "http") ? (
+          endswith(r.from, "*") ? { expression = "wildcard_replace(http.request.uri.path, \"${r.from}\", \"${r.to}\")" } : { value = r.to }
+          ) : (
+          endswith(r.from, "*") ? { expression = "concat(\"https://\", http.host, wildcard_replace(http.request.uri.path, \"${r.from}\", \"${r.to}\"))" } : { expression = "concat(\"https://\", http.host, \"${r.to}\")" }
+        )
+      }
+    }
+    enabled = true
+  }]
+}
+
+resource "cloudflare_ruleset" "redirects" {
+  count       = length(local.maintenance_rules) + length(local.redirect_rules) > 0 ? 1 : 0
+  zone_id     = var.zone_id
+  name        = "Website framework: redirects"
+  description = "Maintenance mode and redirects from redirects.json"
+  kind        = "zone"
+  phase       = "http_request_dynamic_redirect"
+  rules       = concat(local.maintenance_rules, local.redirect_rules)
+}
+
+output "content_security_policy" {
+  value = var.content_security_policy
 }

@@ -4,18 +4,44 @@
   "description": "Astro integration and components for framework sites: SEO, sitemap, robots.txt, llms.txt, design tokens, accessible components, contact form, analytics and cookie consent.",
   "license": "MIT",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/adam-stott-dev/website-framework.git", "directory": "packages/astro" },
-  "publishConfig": { "registry": "https://npm.pkg.github.com", "access": "public" },
-  "keywords": ["astro-integration", "astro-component"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adam-stott-dev/website-framework.git",
+    "directory": "packages/astro"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "keywords": [
+    "astro-integration",
+    "astro-component"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./config": { "types": "./dist/config.d.ts", "default": "./dist/config.js" },
-    "./client": { "types": "./dist/client/index.d.ts", "default": "./dist/client/index.js" },
-    "./loaders": { "types": "./dist/loaders.d.ts", "default": "./dist/loaders.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./loaders": {
+      "types": "./dist/loaders.d.ts",
+      "default": "./dist/loaders.js"
+    },
     "./components/*": "./components/*",
     "./styles/*": "./styles/*"
   },
-  "files": ["dist", "components", "styles"],
+  "files": [
+    "dist",
+    "components",
+    "styles"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
@@ -23,7 +49,8 @@
   },
   "dependencies": {
     "@adam-stott-dev/site-contract": "workspace:^",
-    "@astrojs/sitemap": "^3.7.8"
+    "@astrojs/sitemap": "^3.7.8",
+    "pagefind": "^1.6.0"
   },
   "peerDependencies": {
     "astro": ">=6.0.0",

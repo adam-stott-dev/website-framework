@@ -1,25 +1,86 @@
 ---
+/**
+ * A privacy policy template, filled in from site.config.json (legal and the
+ * features in use). It is a starting point, not legal advice: read it, adjust
+ * it to what the site really does, and have it checked before launch.
+ */
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
 import { site } from '../site';
+
+const legal = site.legal;
+const f = site.features;
+const analytics = site.analytics;
+const updated = new Intl.DateTimeFormat(site.locale.replace('_', '-'), { dateStyle: 'long' }).format(new Date(legal.lastUpdated));
 ---
 
-<BaseLayout title="Privacy" description={`How ${site.name} handles your data.`}>
+<BaseLayout title="Privacy policy" description={`How ${site.name} collects and uses personal data.`}>
   <article class="container prose section">
-    <h1>Privacy</h1>
+    <h1>Privacy policy</h1>
+    <p><em>Last updated {updated}</em></p>
+
+    <h2>Who we are</h2>
     <p>
-      This is a starting point, not legal advice. Edit it to match what your site really does before you launch.
+      This website, {site.name}, is run by {legal.operator}{legal.postalAddress && <>, {legal.postalAddress}</>}. We are the
+      controller of the personal data described here. Contact us about privacy at
+      <a href={`mailto:${legal.contactEmail}`}>{legal.contactEmail}</a>.
     </p>
-    <h2>Analytics</h2>
-    <p>
-      We count page views with privacy-friendly analytics that set no cookies and keep no personal data, so they
-      can't identify you.
-    </p>
-    <h2>Contact form</h2>
-    <p>
-      When you send a message we receive your name, email address and message by email, and use them only to reply.
-      The form uses Cloudflare Turnstile to check you are human.
-    </p>
+
+    <h2>What we collect and why</h2>
+    <ul>
+      {
+        f.contactForm?.enabled && (
+          <li>
+            <strong>Contact form.</strong> Your name, email address and message, so we can reply. Lawful basis: our
+            legitimate interest in answering enquiries. We keep messages for as long as we need to deal with them, and no
+            longer than two years.
+          </li>
+        )
+      }
+      {
+        analytics !== 'none' && (
+          <li>
+            <strong>Analytics.</strong> We count page views with{' '}
+            {analytics === 'cloudflare' ? 'Cloudflare Web Analytics' : 'Umami'}, which sets no cookies, does not track you
+            across sites and keeps no personal data. Lawful basis: legitimate interest in understanding how the site is used.
+          </li>
+        )
+      }
+      {
+        f.auth?.enabled && (
+          <li>
+            <strong>Accounts.</strong> If you create an account we store your email address and a protected password with
+            Amazon Cognito, to let you sign in. Lawful basis: providing the service you asked for. Delete your account at any
+            time by contacting us.
+          </li>
+        )
+      }
+      <li>
+        <strong>Server logs and security.</strong> Our hosting providers process your IP address and browser details to
+        deliver pages and protect the site from attacks. These logs are kept for a short time (up to 14 days on our side).
+      </li>
+    </ul>
+
+    <h2>Who we share it with</h2>
+    <p>We never sell your data. We use these processors to run the site:</p>
+    <ul>
+      <li>Cloudflare, Inc.: content delivery, security{f.contactForm?.enabled && ', the Turnstile bot check on forms'}{analytics === 'cloudflare' && ' and analytics'}.</li>
+      <li>Amazon Web Services: hosting{f.contactForm?.enabled && ' and sending contact form emails'}{f.auth?.enabled && ' and accounts'}.</li>
+      {analytics === 'umami' && <li>Umami Software: privacy-friendly analytics.</li>}
+    </ul>
+    <p>Some of these providers may process data outside {legal.jurisdiction}, under safeguards such as standard contractual clauses.</p>
+
     <h2>Cookies</h2>
-    <p>We only set optional cookies if you agree to them, and you can change your choice at any time.</p>
+    <p>See our <a href={url('/cookies/')}>cookie policy</a>.</p>
+
+    <h2>Your rights</h2>
+    <p>
+      You can ask for a copy of your data, ask us to correct or delete it, object to how we use it, or ask us to limit
+      it. Email <a href={`mailto:${legal.contactEmail}`}>{legal.contactEmail}</a>. You can also complain to the data
+      protection authority in {legal.jurisdiction}.
+    </p>
+
+    <h2>Changes</h2>
+    <p>We'll update this page if anything changes, and change the date at the top.</p>
   </article>
 </BaseLayout>

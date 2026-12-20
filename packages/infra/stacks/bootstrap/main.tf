@@ -55,7 +55,7 @@ data "aws_iam_policy_document" "deploy" {
 
   statement {
     sid     = "ApiAndFunctions"
-    actions = ["lambda:*", "apigateway:*", "acm:*", "logs:*", "cloudwatch:*", "sns:*", "ses:*", "budgets:*", "cognito-idp:*"]
+    actions = ["lambda:*", "apigateway:*", "acm:*", "logs:*", "cloudwatch:*", "sns:*", "ses:*", "budgets:*", "cognito-idp:*", "events:*"]
     # API Gateway, ACM, budgets and SES identities can't be scoped by name before they exist.
     resources = ["*"]
   }

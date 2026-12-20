@@ -10,7 +10,13 @@ The framework's packages are versioned with [Changesets](https://github.com/chan
 3. The Release workflow opens a "Version packages" pull request that bumps versions and updates changelogs.
 4. Merge it: the workflow publishes the new versions and tags them.
 
-Sites pick up new versions through their weekly grouped Dependabot PR, which CI checks before you merge.
+Sites pick up new versions through Renovate. Each site has a Renovate workflow that runs daily and opens a PR as soon as a new framework version is published. Other dependencies are grouped into one PR a week. CI checks each PR before you merge.
+
+Renovate needs a repository secret, `RENOVATE_TOKEN`: a fine-grained GitHub token for the site's repository with Contents, Pull requests, Issues and Workflows set to read and write. If the framework packages are private, the token also needs `read:packages`.
+
+## Versioning with Changesets
+
+When you change a package, run `pnpm changeset` and describe the change. On main, the Release workflow opens a "Version packages" PR that bumps versions and writes changelogs. Merging it publishes the new versions to GitHub Packages. All `@adam-stott-dev/*` packages are linked, so they move together.
 
 ## Publishing to npmjs.com instead
 
