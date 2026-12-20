@@ -1,0 +1,29 @@
+---
+/** Breadcrumb navigation with BreadcrumbList JSON-LD. The last item is the current page. */
+import { jsonLd, serializeJsonLd } from '../dist/seo.js';
+
+export interface Props {
+  items: { name: string; href: string }[];
+}
+
+const { items } = Astro.props;
+const site = Astro.site ?? Astro.url;
+const data = jsonLd.breadcrumbs(items.map((i) => ({ name: i.name, url: new URL(i.href, site).href })));
+---
+
+<nav aria-label="Breadcrumb" class="breadcrumbs">
+  <ol>
+    {
+      items.map((item, i) =>
+        i === items.length - 1 ? (
+          <li aria-current="page">{item.name}</li>
+        ) : (
+          <li>
+            <a href={item.href}>{item.name}</a>
+          </li>
+        ),
+      )
+    }
+  </ol>
+</nav>
+<script is:inline type="application/ld+json" set:html={serializeJsonLd(data)} />

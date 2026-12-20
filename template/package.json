@@ -1,0 +1,26 @@
+{
+  "name": "example-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @site/web dev",
+    "dev:api": "pnpm --filter @site/api dev",
+    "build": "pnpm --filter @site/api --filter @site/web build",
+    "typecheck": "pnpm --filter @site/api --filter @site/web typecheck",
+    "test": "pnpm --filter @site/api test",
+    "test:e2e": "playwright test",
+    "lighthouse": "lhci autorun",
+    "tf": "bash scripts/tf.sh"
+  },
+  "devDependencies": {
+    "@adam-stott-dev/site-infra": "workspace:*",
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.18.0",
+    "@playwright/test": "^1.66.1"
+  }
+}

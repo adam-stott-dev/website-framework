@@ -1,0 +1,14 @@
+---
+/** A highlighted message. Use tone="danger" for errors; it is announced to screen readers. */
+export interface Props {
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+  title?: string;
+}
+
+const { tone = 'info', title } = Astro.props;
+---
+
+<div class={`alert alert--${tone}`} role={tone === 'danger' ? 'alert' : 'note'}>
+  {title && <p class="alert__title">{title}</p>}
+  <slot />
+</div>

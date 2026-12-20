@@ -1,0 +1,66 @@
+---
+/**
+ * Privacy-friendly page analytics. Both providers are cookieless and keep no
+ * personal data, so they don't need the cookie banner:
+ *  - cloudflare: Cloudflare Web Analytics, free. Terraform creates the site and its token.
+ *  - umami: Umami (cloud or self-hosted), with custom events via track().
+ * Renders nothing when the provider is "none" or the id/token is missing, so
+ * local and preview builds send nothing.
+ */
+export interface Props {
+  provider?: 'cloudflare' | 'umami' | 'none';
+  cloudflareToken?: string;
+  umamiWebsiteId?: string;
+  umamiScriptUrl?: string;
+  /** Hostnames Umami should count (stops dev and preview traffic being counted). */
+  domains?: string[];
+}
+
+const {
+  provider = 'none',
+  cloudflareToken,
+  umamiWebsiteId,
+  umamiScriptUrl = 'https://cloud.umami.is/script.js',
+  domains,
+} = Astro.props;
+---
+
+{
+  provider === 'cloudflare' && cloudflareToken && (
+    <script
+      is:inline
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon={JSON.stringify({ token: cloudflareToken })}
+    />
+  )
+}
+{
+  provider === 'umami' && umamiWebsiteId && (
+    <>
+      <script is:inline>
+        // Keep only the path and campaign tags, so tokens or search words in URLs never leave the page.
+        window.siteUmamiBeforeSend = function (type, payload) {
+          try {
+            var url = new URL(payload.url, location.origin);
+            var kept = new URLSearchParams();
+            url.searchParams.forEach(function (value, key) {
+              if (/^utm_(source|medium|campaign|content|term)$|^ref$/.test(key)) kept.append(key, value);
+            });
+            var query = kept.toString();
+            payload.url = (/^https?:/.test(payload.url) ? url.origin : '') + url.pathname + (query ? '?' + query : '');
+          } catch (e) {}
+          return payload;
+        };
+      </script>
+      <script
+        is:inline
+        defer
+        src={umamiScriptUrl}
+        data-website-id={umamiWebsiteId}
+        data-domains={domains?.join(',')}
+        data-before-send="siteUmamiBeforeSend"
+      />
+    </>
+  )
+}

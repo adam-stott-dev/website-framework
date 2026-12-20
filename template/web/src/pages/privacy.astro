@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site';
+---
+
+<BaseLayout title="Privacy" description={`How ${site.name} handles your data.`}>
+  <article class="container prose section">
+    <h1>Privacy</h1>
+    <p>
+      This is a starting point, not legal advice. Edit it to match what your site really does before you launch.
+    </p>
+    <h2>Analytics</h2>
+    <p>
+      We count page views with privacy-friendly analytics that set no cookies and keep no personal data, so they
+      can't identify you.
+    </p>
+    <h2>Contact form</h2>
+    <p>
+      When you send a message we receive your name, email address and message by email, and use them only to reply.
+      The form uses Cloudflare Turnstile to check you are human.
+    </p>
+    <h2>Cookies</h2>
+    <p>We only set optional cookies if you agree to them, and you can change your choice at any time.</p>
+  </article>
+</BaseLayout>

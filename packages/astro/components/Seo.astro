@@ -1,0 +1,70 @@
+---
+/**
+ * Title, description, canonical URL, Open Graph, Twitter card, robots and
+ * JSON-LD for a page. Put it inside <head>.
+ */
+import { serializeJsonLd } from '../dist/seo.js';
+
+export interface Props {
+  /** Page title without the site name. Omit on the home page. */
+  title?: string;
+  description: string;
+  siteName: string;
+  /** Path or URL for the canonical link. Defaults to the current page. */
+  canonical?: string;
+  /** Social share image: an absolute URL, or a path on this site. */
+  image?: string;
+  imageAlt?: string;
+  type?: 'website' | 'article';
+  locale?: string;
+  noindex?: boolean;
+  /** schema.org object(s), e.g. from jsonLd.article(...). */
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  /** Alternate language versions: { en: '/about/', fr: '/fr/about/' }. */
+  alternates?: Record<string, string>;
+  titleTemplate?: (title: string, siteName: string) => string;
+}
+
+const {
+  title,
+  description,
+  siteName,
+  canonical = Astro.url.pathname,
+  image,
+  imageAlt,
+  type = 'website',
+  locale = 'en_GB',
+  noindex = false,
+  jsonLd,
+  alternates,
+  titleTemplate = (t, s) => `${t} | ${s}`,
+} = Astro.props;
+
+const fullTitle = title ? titleTemplate(title, siteName) : siteName;
+const site = Astro.site ?? Astro.url;
+const canonicalUrl = new URL(canonical, site).href;
+const imageUrl = image ? new URL(image, site).href : undefined;
+const structured = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<title>{fullTitle}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonicalUrl} />
+{noindex && <meta name="robots" content="noindex, nofollow" />}
+{alternates && Object.entries(alternates).map(([lang, href]) => <link rel="alternate" hreflang={lang} href={new URL(href, site).href} />)}
+
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:title" content={fullTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:locale" content={locale} />
+{imageUrl && <meta property="og:image" content={imageUrl} />}
+{imageUrl && imageAlt && <meta property="og:image:alt" content={imageAlt} />}
+
+<meta name="twitter:card" content={imageUrl ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={description} />
+{imageUrl && <meta name="twitter:image" content={imageUrl} />}
+
+{structured.map((data) => <script is:inline type="application/ld+json" set:html={serializeJsonLd(data)} />)}

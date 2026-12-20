@@ -1,0 +1,81 @@
+name: CI
+
+# Builds and tests the framework packages, then builds and tests the starter
+# site template against them, so a package change that breaks sites fails here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm build:packages
+      - name: Type check
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Build the template site and docs
+        run: pnpm build:template && pnpm build:docs
+      - name: Pack the create-site CLI
+        run: pnpm --filter @adam-stott-dev/create-site pack --pack-destination "$RUNNER_TEMP"
+      - name: Create a site from the template
+        run: node packages/create-site/bin/create-site.mjs "$RUNNER_TEMP/new-site" --name "CI Site" --domain ci.example.com --repo me/ci-site --account-id 0123456789abcdef0123456789abcdef --yes --no-install --no-git
+
+      - name: Install Playwright browsers
+        run: pnpm --dir template exec playwright install --with-deps chromium
+      - name: Playwright tests (template)
+        run: pnpm --dir template test:e2e
+      - name: Lighthouse (template)
+        run: pnpm --dir template lighthouse
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: template-reports
+          path: |
+            template/playwright-report/
+            template/.lighthouseci/
+          retention-days: 14
+
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive packages/infra template/infra
+      - name: Validate every module and the template's stacks
+        run: |
+          mkdir -p template/api/dist && touch template/api/dist/index.mjs
+          for dir in packages/infra/modules/* template/infra/*; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false > /dev/null
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done

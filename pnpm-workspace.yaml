@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+  - template
+  - template/web
+  - template/api
+  - docs
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

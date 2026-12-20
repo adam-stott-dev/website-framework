@@ -1,0 +1,38 @@
+---
+title: Website Framework
+description: Build fast, cheap websites on Astro, AWS and Cloudflare, with everything a new site needs already wired up.
+template: splash
+hero:
+  tagline: Start a new website in minutes. Astro for the pages, S3 and Cloudflare for hosting, a typed Lambda API, Terraform for everything, and deploys from GitHub Actions. You pay only for the traffic you get.
+  actions:
+    - text: Quick start
+      link: getting-started/quick-start/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/adam-stott-dev/website-framework
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="Static pages, global edge" icon="rocket">
+    Astro builds plain HTML. S3 stores it, Cloudflare serves it from its edge with TLS, WAF and caching on the free plan.
+  </Card>
+  <Card title="A typed API" icon="seti:typescript">
+    One Lambda behind an HTTP API. Routes are declared once with Zod; the backend validates and the frontend client is typed from the same file.
+  </Card>
+  <Card title="Common features built in" icon="puzzle">
+    Contact form (SES and Turnstile), SEO with sitemap, JSON-LD and llms.txt, blog, analytics, cookie consent, sign-in and a database.
+  </Card>
+  <Card title="Pay as you go" icon="approve-check">
+    No servers, no NAT, no CloudFront, no Secrets Manager. An idle site costs pennies; costs grow with traffic. See [Costs](reference/costs/).
+  </Card>
+  <Card title="Infrastructure as code" icon="setting">
+    Terraform modules for every piece, with remote state and dev, staging and production environments.
+  </Card>
+  <Card title="Shipped as packages" icon="seti:npm">
+    Sites install the framework from npm, so a fix reaches every site with a version bump.
+  </Card>
+</CardGrid>

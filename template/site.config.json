@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/@adam-stott-dev/site-infra/site.config.schema.json",
+  "name": "Example Site",
+  "slug": "example-site",
+  "description": "A website built with the Astro, AWS and Cloudflare website framework.",
+  "domain": "example.com",
+  "locale": "en_GB",
+  "github": {
+    "repository": "your-org/example-site"
+  },
+  "aws": {
+    "region": "eu-west-2",
+    "stateBucket": "example-site-tfstate"
+  },
+  "cloudflare": {
+    "accountId": "00000000000000000000000000000000"
+  },
+  "environments": {
+    "dev": {
+      "siteHostname": "dev.example.com",
+      "apiHostname": "api-dev.example.com"
+    },
+    "staging": {
+      "siteHostname": "staging.example.com",
+      "apiHostname": "api-staging.example.com"
+    },
+    "prod": {
+      "siteHostname": "example.com",
+      "apiHostname": "api.example.com"
+    }
+  },
+  "features": {
+    "contactForm": {
+      "enabled": true,
+      "toEmail": "hello@example.com",
+      "fromEmail": "no-reply@example.com"
+    },
+    "analytics": {
+      "provider": "cloudflare",
+      "umamiWebsiteId": ""
+    },
+    "cookieConsent": {
+      "enabled": false
+    },
+    "previews": {
+      "enabled": true,
+      "hostname": "preview.example.com"
+    },
+    "monitoring": {
+      "alarmEmail": "",
+      "alarmsIn": ["prod"],
+      "monthlyBudgetUsd": 10
+    },
+    "auth": {
+      "enabled": false
+    },
+    "database": {
+      "enabled": false
+    },
+    "i18n": {
+      "defaultLocale": "en",
+      "locales": ["en"]
+    }
+  }
+}

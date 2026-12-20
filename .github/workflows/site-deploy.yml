@@ -1,0 +1,159 @@
+name: Site deploy
+
+# Reusable deploy for a site built on the framework. Applies Terraform (the
+# shared stack, then the environment), builds the site with the environment's
+# settings, uploads it to S3 with cache headers, purges Cloudflare's cache and
+# smoke tests the result. AWS access is through OIDC: no stored keys.
+#
+# The calling repo needs, per GitHub Environment (dev, staging, prod):
+#   variable AWS_ROLE_ARN          from infra/bootstrap's deploy_role_arns output
+#   secret   CLOUDFLARE_API_TOKEN  (or a repository secret)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      node-version:
+        type: string
+        default: '22'
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: Cloudflare API token. Can also be an environment secret of the same name.
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.outputs.outputs.site_url }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@adam-stott-dev'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Read site config
+        id: config
+        run: |
+          node -e '
+            const c = require("./site.config.json");
+            const out = [`slug=${c.slug}`, `bucket=${c.aws.stateBucket}`, `region=${c.aws.region}`];
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+          '
+
+      - name: Build the API
+        run: pnpm --filter @site/api build
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ steps.config.outputs.region }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Apply shared infrastructure
+        working-directory: infra/shared
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ steps.config.outputs.bucket }}" \
+            -backend-config="key=${{ steps.config.outputs.slug }}/shared.tfstate" \
+            -backend-config="region=${{ steps.config.outputs.region }}"
+          terraform apply -input=false -auto-approve -lock-timeout=10m
+
+      - name: Apply ${{ inputs.environment }} infrastructure
+        working-directory: infra/site
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ steps.config.outputs.bucket }}" \
+            -backend-config="key=${{ steps.config.outputs.slug }}/${{ inputs.environment }}/site.tfstate" \
+            -backend-config="region=${{ steps.config.outputs.region }}"
+          terraform apply -input=false -auto-approve -lock-timeout=10m -var "environment=${{ inputs.environment }}"
+
+      - name: Read outputs
+        id: outputs
+        working-directory: infra/site
+        run: |
+          terraform output -json > "$RUNNER_TEMP/outputs.json"
+          node -e '
+            const o = require(process.env.RUNNER_TEMP + "/outputs.json");
+            const fs = require("fs");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+              `bucket=${o.bucket_name.value}`,
+              `site_url=${o.site_url.value}`,
+              `api_url=${o.api_url.value}`,
+              `zone_id=${o.zone_id.value}`,
+              `purge_hosts=${JSON.stringify(o.purge_hostnames.value)}`,
+            ].join("\n") + "\n");
+            // Public build settings (API URL, Turnstile site key, analytics token...) for the site build.
+            fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(o.build_env.value).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+          '
+
+      - name: Build the site
+        run: pnpm --filter @site/web build
+
+      # Hashed assets never change, so browsers keep them for a year. HTML and
+      # other files are cached at Cloudflare's edge for a day (s-maxage) but
+      # always revalidated by browsers, and the purge below clears the edge.
+      - name: Upload to S3
+        env:
+          BUCKET: ${{ steps.outputs.outputs.bucket }}
+        run: |
+          if [ -d web/dist/_astro ]; then
+            aws s3 sync web/dist/_astro "s3://$BUCKET/_astro" --cache-control "public, max-age=31536000, immutable" --no-progress
+          fi
+          aws s3 sync web/dist "s3://$BUCKET" --delete --exclude "_astro/*" \
+            --cache-control "public, max-age=0, s-maxage=86400, must-revalidate" --no-progress
+
+      - name: Purge Cloudflare cache
+        env:
+          ZONE_ID: ${{ steps.outputs.outputs.zone_id }}
+          HOSTS: ${{ steps.outputs.outputs.purge_hosts }}
+        run: |
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"hosts\": $HOSTS}" > /dev/null
+          echo "Purged $HOSTS"
+
+      - name: Smoke test
+        env:
+          SITE_URL: ${{ steps.outputs.outputs.site_url }}
+          API_URL: ${{ steps.outputs.outputs.api_url }}
+        run: |
+          for url in "$SITE_URL/" "$API_URL/health"; do
+            for i in 1 2 3 4 5 6; do
+              if curl -fsS -o /dev/null "$url"; then echo "OK $url"; continue 2; fi
+              echo "Waiting for $url ($i)"; sleep 10
+            done
+            echo "::error::$url did not respond"; exit 1
+          done
+
+      - name: Summary
+        run: |
+          {
+            echo "### Deployed ${{ inputs.environment }}"
+            echo "- Site: ${{ steps.outputs.outputs.site_url }}"
+            echo "- API: ${{ steps.outputs.outputs.api_url }}"
+          } >> "$GITHUB_STEP_SUMMARY"

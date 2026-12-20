@@ -1,0 +1,26 @@
+---
+/**
+ * Questions and answers built on <details>, so it works without JavaScript
+ * and with every screen reader. Pass `faqSchema` to add FAQPage JSON-LD.
+ */
+import { jsonLd, serializeJsonLd } from '../dist/seo.js';
+
+export interface Props {
+  items: { question: string; answer: string }[];
+  faqSchema?: boolean;
+}
+
+const { items, faqSchema = false } = Astro.props;
+---
+
+<div class="accordion">
+  {
+    items.map((item) => (
+      <details class="accordion__item">
+        <summary>{item.question}</summary>
+        <div class="accordion__answer" set:html={item.answer} />
+      </details>
+    ))
+  }
+</div>
+{faqSchema && <script is:inline type="application/ld+json" set:html={serializeJsonLd(jsonLd.faq(items))} />}

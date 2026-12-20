@@ -1,0 +1,17 @@
+name: CI
+
+# Type checks, unit tests, the build, Playwright, Lighthouse and Terraform checks.
+# The steps live in the framework repo, so fixes there reach every site.
+# Pin @main to a release tag if you'd rather take updates on your own schedule.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ci:
+    uses: adam-stott-dev/website-framework/.github/workflows/site-ci.yml@main

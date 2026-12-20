@@ -1,0 +1,30 @@
+---
+import { getCollection } from 'astro:content';
+import Card from '@adam-stott-dev/site-astro/components/Card.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { url } from '../../lib/url';
+import { site } from '../../site';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+const date = new Intl.DateTimeFormat(site.locale.replace('_', '-'), { dateStyle: 'long' });
+---
+
+<BaseLayout title="Blog" description={`News and articles from ${site.name}.`}>
+  <section class="container section">
+    <h1>Blog</h1>
+    <div class="grid">
+      {
+        posts.map((post) => (
+          <Card title={post.data.title} href={url(`/blog/${post.id}/`)} headingLevel={2}>
+            <p>
+              <time datetime={post.data.pubDate.toISOString()}>{date.format(post.data.pubDate)}</time>
+            </p>
+            <p>{post.data.description}</p>
+          </Card>
+        ))
+      }
+    </div>
+  </section>
+</BaseLayout>

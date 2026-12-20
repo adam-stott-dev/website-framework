@@ -1,0 +1,27 @@
+{
+  "name": "@adam-stott-dev/site-contract",
+  "version": "0.1.0",
+  "description": "Typed API contracts shared by a site's Lambda backend and its Astro frontend, with a typed fetch client.",
+  "license": "MIT",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/adam-stott-dev/website-framework.git", "directory": "packages/contract" },
+  "publishConfig": { "registry": "https://npm.pkg.github.com", "access": "public" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

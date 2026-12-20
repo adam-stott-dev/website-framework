@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Website framework site config",
+  "description": "Single source of truth for a site. Read by Astro, Terraform, the deploy pipeline and the create-site script.",
+  "type": "object",
+  "required": ["name", "slug", "description", "domain", "github", "aws", "environments"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "minLength": 1, "description": "Human-readable site name." },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}[a-z0-9]$",
+      "description": "Short id used to name AWS resources. Lowercase letters, digits and hyphens."
+    },
+    "description": { "type": "string" },
+    "domain": { "type": "string", "description": "The Cloudflare zone, e.g. example.com." },
+    "github": {
+      "type": "object",
+      "required": ["repository"],
+      "properties": {
+        "repository": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "owner/repo that deploys this site." }
+      }
+    },
+    "aws": {
+      "type": "object",
+      "required": ["region", "stateBucket"],
+      "properties": {
+        "region": { "type": "string" },
+        "stateBucket": { "type": "string", "description": "S3 bucket that holds Terraform state. Created by infra/bootstrap." }
+      }
+    },
+    "environments": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["siteHostname", "apiHostname"],
+        "properties": {
+          "siteHostname": { "type": "string" },
+          "apiHostname": { "type": "string" }
+        }
+      }
+    }
+  }
+}

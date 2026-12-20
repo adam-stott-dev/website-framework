@@ -1,0 +1,80 @@
+---
+/**
+ * The contact form. Posts to the site API's /contact route, which emails the
+ * message through SES after a Cloudflare Turnstile bot check. Errors appear
+ * next to each field and are announced to screen readers.
+ */
+export interface Props {
+  apiUrl: string;
+  /** Turnstile site key. Without it the form still works, with only the honeypot against bots. */
+  turnstileSiteKey?: string;
+  submitLabel?: string;
+  successMessage?: string;
+}
+
+const { apiUrl, turnstileSiteKey, submitLabel = 'Send message', successMessage } = Astro.props;
+---
+
+<form
+  class="contact-form stack"
+  data-contact-form
+  data-api-url={apiUrl}
+  data-turnstile-site-key={turnstileSiteKey}
+  data-success-message={successMessage}
+  novalidate
+>
+  <div class="field">
+    <label for="contact-name">Name</label>
+    <input id="contact-name" name="name" autocomplete="name" required maxlength="100" aria-describedby="contact-name-error" />
+    <p class="field__error" id="contact-name-error" data-error-for="name"></p>
+  </div>
+  <div class="field">
+    <label for="contact-email">Email</label>
+    <input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="contact-email-error" />
+    <p class="field__error" id="contact-email-error" data-error-for="email"></p>
+  </div>
+  <div class="field">
+    <label for="contact-message">Message</label>
+    <textarea id="contact-message" name="message" rows="6" required minlength="10" maxlength="5000" aria-describedby="contact-message-error"></textarea>
+    <p class="field__error" id="contact-message-error" data-error-for="message"></p>
+  </div>
+  <div class="contact-form__trap" aria-hidden="true">
+    <label for="contact-website">Leave this empty</label>
+    <input id="contact-website" name="website" tabindex="-1" autocomplete="off" />
+  </div>
+  <div data-turnstile></div>
+  <div>
+    <button type="submit" class="btn">{submitLabel}</button>
+  </div>
+  <p class="contact-form__status" data-status role="status" aria-live="polite"></p>
+</form>
+
+<script>
+  import { initContactForm } from '@adam-stott-dev/site-astro/client';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-contact-form]')) {
+    initContactForm(form, {
+      apiUrl: form.dataset.apiUrl!,
+      turnstileSiteKey: form.dataset.turnstileSiteKey || undefined,
+    });
+  }
+</script>
+
+<style>
+  .contact-form {
+    max-width: 36rem;
+  }
+  .contact-form__trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .contact-form__status[data-state='success'] {
+    color: var(--color-success);
+  }
+  .contact-form__status[data-state='error'] {
+    color: var(--color-danger);
+  }
+</style>

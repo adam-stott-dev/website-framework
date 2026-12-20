@@ -1,0 +1,33 @@
+{
+  "name": "@adam-stott-dev/create-site",
+  "version": "0.1.0",
+  "description": "Creates a new website from the framework's starter template: npm create @adam-stott-dev/site my-site",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adam-stott-dev/website-framework.git",
+    "directory": "packages/create-site"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "bin": {
+    "create-site": "bin/create-site.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "template",
+    "versions.json"
+  ],
+  "scripts": {
+    "prepack": "node scripts/prepack.mjs",
+    "test": "node --test test/*.test.mjs",
+    "postpack": "node -e \"require('fs').rmSync('template',{recursive:true,force:true});require('fs').rmSync('versions.json',{force:true})\""
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

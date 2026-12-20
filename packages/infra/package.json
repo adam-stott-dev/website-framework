@@ -1,0 +1,10 @@
+{
+  "name": "@adam-stott-dev/site-infra",
+  "version": "0.1.0",
+  "description": "Terraform modules and stacks for framework sites: S3 behind Cloudflare, Lambda + HTTP API, SES, Turnstile, monitoring, Cognito and DynamoDB.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/adam-stott-dev/website-framework.git", "directory": "packages/infra" },
+  "publishConfig": { "registry": "https://npm.pkg.github.com", "access": "public" },
+  "files": ["modules", "stacks", "site.config.schema.json", "!**/.terraform", "!**/.terraform.lock.hcl"],
+  "keywords": ["terraform", "aws", "cloudflare", "s3", "lambda"]
+}

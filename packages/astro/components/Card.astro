@@ -1,0 +1,17 @@
+---
+/** A content card. With `href`, the whole card is one link (the title link is stretched over it). */
+export interface Props {
+  title: string;
+  href?: string;
+  headingLevel?: 2 | 3 | 4;
+}
+
+const { title, href, headingLevel = 3 } = Astro.props;
+const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
+---
+
+<article class:list={['card', { 'card--link': href }]}>
+  <slot name="media" />
+  <Heading class="card__title">{href ? <a href={href}>{title}</a> : title}</Heading>
+  <div class="card__body"><slot /></div>
+</article>

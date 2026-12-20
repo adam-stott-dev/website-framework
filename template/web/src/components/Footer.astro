@@ -1,0 +1,30 @@
+---
+import { t } from '../i18n/ui';
+import { url } from '../lib/url';
+import { site } from '../site';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <p>&copy; {year} {site.name}</p>
+    <ul>
+      <li><a href={url('/privacy/')}>{t('footer.privacy')}</a></li>
+      {
+        site.cookieConsent && (
+          <li>
+            <button type="button" class="link-button" data-reopen-consent>
+              {t('footer.cookies')}
+            </button>
+          </li>
+        )
+      }
+    </ul>
+  </div>
+</footer>
+
+<script>
+  import { reopenConsent } from '@adam-stott-dev/site-astro/client';
+  document.querySelector('[data-reopen-consent]')?.addEventListener('click', reopenConsent);
+</script>

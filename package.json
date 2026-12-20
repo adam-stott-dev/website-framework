@@ -1,0 +1,25 @@
+{
+  "name": "website-framework",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "build:template": "pnpm --filter @site/api --filter @site/web build",
+    "build:docs": "pnpm --filter docs build",
+    "build": "pnpm build:packages && pnpm build:template && pnpm build:docs",
+    "typecheck": "pnpm -r --filter \"!docs\" --filter \"!example-site\" typecheck",
+    "test": "pnpm -r --filter \"!example-site\" test",
+    "dev": "pnpm --filter @site/web dev",
+    "dev:api": "pnpm --filter @site/api dev",
+    "dev:docs": "pnpm --filter docs dev",
+    "changeset": "changeset",
+    "release": "pnpm build:packages && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0"
+  }
+}

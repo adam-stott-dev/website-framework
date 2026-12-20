@@ -1,0 +1,25 @@
+---
+/** A button, or a link styled as one when `href` is set. */
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = (HTMLAttributes<'button'> | HTMLAttributes<'a'>) & {
+  href?: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+};
+
+const { href, variant = 'primary', size = 'md', class: className, ...rest } = Astro.props;
+const classes = ['btn', variant !== 'primary' && `btn--${variant}`, size !== 'md' && `btn--${size}`, className].filter(Boolean).join(' ');
+---
+
+{
+  href ? (
+    <a href={href} class={classes} {...(rest as HTMLAttributes<'a'>)}>
+      <slot />
+    </a>
+  ) : (
+    <button type="button" class={classes} {...(rest as HTMLAttributes<'button'>)}>
+      <slot />
+    </button>
+  )
+}

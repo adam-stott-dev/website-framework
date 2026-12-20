@@ -1,0 +1,50 @@
+name: Deploy
+
+# Pushes to main deploy to dev, then staging. Production deploys from a
+# version tag (git tag v1.2.0 && git push --tags) or by hand. Add required
+# reviewers to the "prod" GitHub Environment to approve each release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev, staging, prod]
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+  packages: read
+
+jobs:
+  dev:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    uses: adam-stott-dev/website-framework/.github/workflows/site-deploy.yml@main
+    with:
+      environment: dev
+    secrets: inherit
+
+  staging:
+    needs: dev
+    uses: adam-stott-dev/website-framework/.github/workflows/site-deploy.yml@main
+    with:
+      environment: staging
+    secrets: inherit
+
+  prod:
+    if: github.ref_type == 'tag'
+    uses: adam-stott-dev/website-framework/.github/workflows/site-deploy.yml@main
+    with:
+      environment: prod
+    secrets: inherit
+
+  manual:
+    if: github.event_name == 'workflow_dispatch'
+    uses: adam-stott-dev/website-framework/.github/workflows/site-deploy.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+    secrets: inherit

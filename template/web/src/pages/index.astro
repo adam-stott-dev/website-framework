@@ -1,0 +1,47 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import { jsonLd } from '@adam-stott-dev/site-astro';
+import Button from '@adam-stott-dev/site-astro/components/Button.astro';
+import Card from '@adam-stott-dev/site-astro/components/Card.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+import { site } from '../site';
+import hero from '../assets/hero.png';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 3);
+const siteUrl = new URL(import.meta.env.BASE_URL, Astro.site).href;
+---
+
+<BaseLayout jsonLd={[jsonLd.website({ name: site.name, url: siteUrl, description: site.description }), jsonLd.organization({ name: site.name, url: siteUrl })]}>
+  <section class="hero container">
+    <h1>{site.name}</h1>
+    <p class="lead">{site.description}</p>
+    <div class="actions">
+      <Button href={url('/contact/')}>Get in touch</Button>
+      <Button href={url('/blog/')} variant="secondary">Read the blog</Button>
+    </div>
+  </section>
+
+  <section class="section container">
+    <!-- Astro resizes this at build time and serves WebP with width and height set, so the page doesn't jump. -->
+    <Image src={hero} alt="" widths={[480, 800, 1200]} sizes="(max-width: 72rem) 100vw, 72rem" loading="eager" fetchpriority="high" />
+  </section>
+
+  {
+    posts.length > 0 && (
+      <section class="section container" aria-labelledby="latest-posts">
+        <h2 id="latest-posts">Latest posts</h2>
+        <div class="grid">
+          {posts.map((post) => (
+            <Card title={post.data.title} href={url(`/blog/${post.id}/`)}>
+              <p>{post.data.description}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+    )
+  }
+</BaseLayout>

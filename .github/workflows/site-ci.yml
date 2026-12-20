@@ -1,0 +1,102 @@
+name: Site CI
+
+# Reusable checks for a site built on the framework. Called from a site's
+# .github/workflows/ci.yml with:
+#   uses: adam-stott-dev/website-framework/.github/workflows/site-ci.yml@main
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+      run-e2e:
+        description: Run the Playwright tests.
+        type: boolean
+        default: true
+      run-lighthouse:
+        description: Run Lighthouse against the built site.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@adam-stott-dev'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright browsers
+        if: inputs.run-e2e
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright tests
+        if: inputs.run-e2e
+        run: pnpm test:e2e
+      - name: Save Playwright report
+        if: failure() && inputs.run-e2e
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      # Accessibility below 95 fails the check; the other scores only warn.
+      - name: Lighthouse
+        if: inputs.run-lighthouse
+        run: pnpm lighthouse
+      - name: Save Lighthouse reports
+        if: always() && inputs.run-lighthouse
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse
+          path: .lighthouseci/
+          retention-days: 14
+
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@adam-stott-dev'
+      - run: pnpm install --frozen-lockfile
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive infra
+      - name: Validate
+        run: |
+          mkdir -p api/dist && touch api/dist/index.mjs
+          for stack in bootstrap shared site; do
+            terraform -chdir=infra/$stack init -backend=false -input=false >/dev/null
+            terraform -chdir=infra/$stack validate
+          done

@@ -1,0 +1,22 @@
+---
+import Alert from '@adam-stott-dev/site-astro/components/Alert.astro';
+import ContactForm from '@adam-stott-dev/site-astro/components/ContactForm.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { apiUrl, site } from '../site';
+---
+
+<BaseLayout title="Contact" description={`Send a message to ${site.name}.`}>
+  <section class="container section stack">
+    <h1>Contact us</h1>
+    {
+      site.contactEnabled ? (
+        <>
+          <p>Send us a message and we'll reply by email.</p>
+          <ContactForm apiUrl={apiUrl} turnstileSiteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY} />
+        </>
+      ) : (
+        <Alert title="The contact form is switched off">Turn on features.contactForm in site.config.json.</Alert>
+      )
+    }
+  </section>
+</BaseLayout>

@@ -1,0 +1,32 @@
+---
+title: Configuration
+description: Every setting in site.config.json.
+---
+
+`site.config.json` is the single source of truth for a site. Astro, Terraform, the deploy workflows and the create-site CLI all read it. Editors that understand JSON Schema autocomplete it from `@adam-stott-dev/site-infra/site.config.schema.json`.
+
+| Key | What it does |
+| --- | --- |
+| `name`, `description` | Used in titles, meta tags, structured data, llms.txt and emails |
+| `slug` | Short id used to name AWS resources (`<slug>-prod-api`) |
+| `domain` | The Cloudflare zone |
+| `locale` | e.g. `en_GB`, for `og:locale`, `<html lang>` and dates |
+| `github.repository` | The `owner/repo` allowed to assume the deploy roles |
+| `aws.region`, `aws.stateBucket` | Where everything lives and where Terraform state goes |
+| `cloudflare.accountId` | For Turnstile and Web Analytics |
+| `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod |
+
+## Feature switches
+
+| Feature | Default | Notes |
+| --- | --- | --- |
+| `contactForm` | on | `toEmail` receives messages, `fromEmail` must be on `domain`. See [Contact form](../contact-form/) |
+| `analytics.provider` | `cloudflare` | `cloudflare`, `umami` (set `umamiWebsiteId`) or `none` |
+| `cookieConsent` | off | Shows the consent banner. Only needed if you add cookies |
+| `previews` | on | PR previews on `hostname`, e.g. `preview.example.com/pr-12/` |
+| `monitoring` | budget only | `alarmEmail`, `alarmsIn` (default `["prod"]`), `monthlyBudgetUsd` |
+| `auth` | off | Cognito sign-in. See [API](../api/#signed-in-users) |
+| `database` | off | A DynamoDB table. See [API](../api/#storing-data) |
+| `i18n` | `en` only | List more `locales` to turn on Astro's i18n routing |
+
+Hostnames should stay one level below the domain (`api-dev.example.com`, not `api.dev.example.com`): Cloudflare's free certificate covers only one level of subdomain.

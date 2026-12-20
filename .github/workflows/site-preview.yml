@@ -1,0 +1,125 @@
+name: Site preview
+
+# Reusable pull request previews. Each PR is built to
+# https://<features.previews.hostname>/pr-<number>/ against the dev API,
+# linked in a PR comment, and removed when the PR closes. Previews are never
+# indexed and expire from the bucket after 30 days anyway.
+# Uses the dev environment's deploy role and secrets.
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: Cloudflare API token. Can also be an environment secret of the same name.
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+  packages: read
+  pull-requests: write
+
+jobs:
+  preview:
+    # PRs from forks get no secrets or OIDC token, so they can't deploy.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: dev
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      DEPLOY_ENV: preview
+      PREVIEW_PATH: pr-${{ github.event.pull_request.number }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@adam-stott-dev'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Read site config
+        id: config
+        run: |
+          node -e '
+            const c = require("./site.config.json");
+            const p = c.features && c.features.previews;
+            if (!p || !p.enabled) { console.log("Previews are off in site.config.json"); }
+            const out = [`enabled=${!!(p && p.enabled)}`, `host=${p ? p.hostname : ""}`, `slug=${c.slug}`, `bucket=${c.aws.stateBucket}`, `region=${c.aws.region}`];
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+          '
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ steps.config.outputs.region }}
+
+      - name: Remove the preview
+        if: steps.config.outputs.enabled == 'true' && github.event.action == 'closed'
+        run: aws s3 rm "s3://${{ steps.config.outputs.host }}/$PREVIEW_PATH/" --recursive --only-show-errors
+
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.config.outputs.enabled == 'true' && github.event.action != 'closed'
+        with:
+          terraform_wrapper: false
+
+      - name: Read dev outputs
+        id: outputs
+        if: steps.config.outputs.enabled == 'true' && github.event.action != 'closed'
+        working-directory: infra/site
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ steps.config.outputs.bucket }}" \
+            -backend-config="key=${{ steps.config.outputs.slug }}/dev/site.tfstate" \
+            -backend-config="region=${{ steps.config.outputs.region }}" > /dev/null
+          terraform output -json > "$RUNNER_TEMP/outputs.json"
+          node -e '
+            const o = require(process.env.RUNNER_TEMP + "/outputs.json");
+            if (!o.preview_bucket_name || !o.preview_bucket_name.value) throw new Error("Deploy dev once with previews enabled first.");
+            const fs = require("fs");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `bucket=${o.preview_bucket_name.value}\nzone_id=${o.zone_id.value}\n`);
+            const env = { ...o.build_env.value };
+            delete env.PUBLIC_CF_ANALYTICS_TOKEN;
+            fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(env).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+          '
+
+      - name: Build and upload
+        if: steps.config.outputs.enabled == 'true' && github.event.action != 'closed'
+        env:
+          BUCKET: ${{ steps.outputs.outputs.bucket }}
+          ZONE_ID: ${{ steps.outputs.outputs.zone_id }}
+          HOST: ${{ steps.config.outputs.host }}
+        run: |
+          pnpm --filter @site/web build
+          aws s3 sync web/dist "s3://$BUCKET/$PREVIEW_PATH" --delete \
+            --cache-control "public, max-age=0, s-maxage=60, must-revalidate" --no-progress
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"prefixes\": [\"$HOST/$PREVIEW_PATH/\"]}" > /dev/null
+
+      - name: Comment on the PR
+        if: steps.config.outputs.enabled == 'true' && github.event.action != 'closed'
+        uses: actions/github-script@v9
+        env:
+          PREVIEW_URL: https://${{ steps.config.outputs.host }}/pr-${{ github.event.pull_request.number }}/
+        with:
+          script: |
+            const marker = '<!-- site-preview -->';
+            const body = `${marker}\n**Preview:** ${process.env.PREVIEW_URL}\n\nBuilt from ${context.payload.pull_request.head.sha.slice(0, 7)}. Uses the dev API.`;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number });
+            const mine = comments.find((c) => c.user.type === 'Bot' && c.body.startsWith(marker));
+            if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number, body });

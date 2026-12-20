@@ -1,0 +1,9 @@
+---
+/** Lets keyboard users jump past the header. Point it at the id of <main>. */
+export interface Props {
+  target?: string;
+}
+const { target = 'main' } = Astro.props;
+---
+
+<a class="skip-link" href={`#${target}`}><slot>Skip to content</slot></a>
