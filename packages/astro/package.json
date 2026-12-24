@@ -47,7 +47,7 @@
     "styles"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle-start.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
@@ -63,8 +63,10 @@
   },
   "devDependencies": {
     "@astrojs/node": "^11.2.2",
+    "@aws-sdk/client-ssm": "^3.1194.0",
     "@types/node": "^22.19.0",
     "astro": "^7.5.2",
+    "esbuild": "^0.28.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"

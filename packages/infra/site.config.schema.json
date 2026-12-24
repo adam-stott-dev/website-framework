@@ -68,15 +68,15 @@
       "additionalProperties": {
         "type": "object",
         "required": [
-          "siteHostname",
-          "apiHostname"
+          "siteHostname"
         ],
         "properties": {
           "siteHostname": {
             "type": "string"
           },
           "apiHostname": {
-            "type": "string"
+            "type": "string",
+            "description": "Hostname of the separate API. Leave it out when a server-rendered site serves its own API routes."
           }
         }
       }
@@ -163,6 +163,28 @@
               "minimum": 1,
               "default": null,
               "description": "Most copies of the function that may run at once. AWS always keeps 100 of the account's concurrency unreserved, so small accounts must leave this null."
+            },
+            "requestsPerSecond": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 25,
+              "description": "Requests a second API Gateway lets through in production. Other environments get at most 10."
+            },
+            "burst": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 50,
+              "description": "How far a short spike may go above requestsPerSecond. Other environments get at most 20."
+            },
+            "originSecret": {
+              "enum": [
+                "a",
+                "b"
+              ],
+              "default": "a",
+              "description": "Which of the two origin secrets Cloudflare sends. Switch it to replace the other one."
             }
           }
         },

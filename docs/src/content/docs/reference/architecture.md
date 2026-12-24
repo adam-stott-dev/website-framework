@@ -23,6 +23,15 @@ description: How the pieces fit together.
                        └────────────┘
 ```
 
+For a server-rendered site (`features.server`), the site's hostname points at API Gateway instead:
+
+```text
+   example.com ── Cloudflare ─┬─ /_astro/*, web/public files ── S3 website bucket
+                              │    (Cloud Connector rule)
+                              └─ everything else ── API Gateway ── Lambda (Astro server)
+                                   (+ secret header)  (throttled)    (checks the secret)
+```
+
 ## Terraform stacks
 
 | Stack | Applied | Contains |

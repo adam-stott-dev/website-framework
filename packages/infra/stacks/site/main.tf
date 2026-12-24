@@ -13,8 +13,9 @@ variable "environment" {
 }
 
 variable "api_source_dir" {
-  description = "Directory holding the bundled API (index.mjs)."
+  description = "Directory holding the bundled API (index.mjs). Not needed when the environment has no apiHostname."
   type        = string
+  default     = null
 }
 
 variable "lambda_runtime" {
@@ -30,13 +31,16 @@ locals {
   is_prod  = var.environment == "prod"
   tags     = { site = local.slug, environment = var.environment, managed-by = "terraform" }
 
-  previews_on  = var.environment == "dev" && try(local.features.previews.enabled, false)
+  # Previews of server-rendered sites aren't supported yet.
+  previews_on  = var.environment == "dev" && try(local.features.previews.enabled, false) && !local.server_on
   preview_host = local.previews_on ? local.features.previews.hostname : null
 
-  contact_on  = try(local.features.contactForm.enabled, false)
-  auth_on     = try(local.features.auth.enabled, false)
-  db_on       = try(local.features.database.enabled, false)
-  server_on   = try(local.features.server.enabled, false)
+  contact_on = try(local.features.contactForm.enabled, false)
+  auth_on    = try(local.features.auth.enabled, false)
+  db_on      = try(local.features.database.enabled, false)
+  server_on  = try(local.features.server.enabled, false)
+  # A server-rendered site can serve its API from the same app, so the separate API is optional.
+  api_on      = try(local.env.apiHostname, null) != null
   alarm_email = try(local.features.monitoring.alarmEmail, "")
   alarms_on   = local.alarm_email != "" && contains(try(local.features.monitoring.alarmsIn, ["prod"]), var.environment)
 
@@ -63,7 +67,10 @@ locals {
   zone_id = local.shared.zone_id
 }
 
-# ---- Static site ----
+# ---- Site files ----
+
+# The whole site when it's static. For a server-rendered site, its assets: Cloudflare
+# sends pages to the server and asset paths here.
 
 module "site" {
   source                = "../../modules/static-site"
@@ -77,7 +84,7 @@ module "site_dns" {
   source   = "../../modules/site-dns"
   zone_id  = local.zone_id
   hostname = local.env.siteHostname
-  target   = module.site.website_endpoint
+  target   = local.server_on ? module.server_api[0].target_domain_name : module.site.website_endpoint
 }
 
 module "preview" {
@@ -166,7 +173,13 @@ data "aws_iam_policy_document" "api" {
   }
 }
 
+moved {
+  from = module.api
+  to   = module.api[0]
+}
+
 module "api" {
+  count              = local.api_on ? 1 : 0
   source             = "../../modules/lambda-api"
   name               = "${local.name}-api"
   source_dir         = var.api_source_dir
@@ -211,19 +224,47 @@ module "server" {
   reserved_concurrency = try(local.features.server.reservedConcurrency, null)
   tags                 = local.tags
 
+  extra_policy_json = data.aws_iam_policy_document.server[0].json
+
   environment_variables = {
-    APP_ENV   = var.environment
-    SITE_NAME = var.config.name
+    APP_ENV              = var.environment
+    SITE_NAME            = var.config.name
+    ORIGIN_SECRETS_PARAM = local.shared.origin_secret_parameters[var.environment].name
   }
 }
 
+data "aws_iam_policy_document" "server" {
+  count = local.server_on ? 1 : 0
+
+  statement {
+    sid       = "ReadOriginSecrets"
+    actions   = ["ssm:GetParameter"]
+    resources = [local.shared.origin_secret_parameters[var.environment].arn]
+  }
+}
+
+module "server_api" {
+  count            = local.server_on ? 1 : 0
+  source           = "../../modules/server-api"
+  name             = "${local.name}-server"
+  hostname         = local.env.siteHostname
+  zone_id          = local.zone_id
+  function_name    = module.server[0].function_name
+  alias_name       = module.server[0].alias_name
+  alias_invoke_arn = module.server[0].alias_invoke_arn
+  # Production uses the site's own limits. Other environments are capped low to keep costs tiny.
+  throttle_rate_limit  = min(coalesce(try(local.features.server.requestsPerSecond, null), 25), local.is_prod ? 10000 : 10)
+  throttle_burst_limit = min(coalesce(try(local.features.server.burst, null), 50), local.is_prod ? 5000 : 20)
+  tags                 = local.tags
+}
+
 module "monitoring" {
-  count         = local.alarms_on ? 1 : 0
+  count         = local.alarms_on && local.api_on ? 1 : 0
   source        = "../../modules/monitoring"
   name          = local.name
   alarm_email   = local.alarm_email
-  function_name = module.api.function_name
-  api_id        = module.api.api_id
+  function_name = module.api[0].function_name
+  api_id        = module.api[0].api_id
   tags          = local.tags
 }
 
@@ -242,12 +283,18 @@ output "site_url" {
 }
 
 output "api_url" {
-  value = module.api.url
+  description = "Null when the environment has no apiHostname."
+  value       = local.api_on ? module.api[0].url : null
 }
 
 output "server_function_name" {
   description = "The function the pipeline deploys a server-rendered site to. Null for static sites."
   value       = local.server_on ? module.server[0].function_name : null
+}
+
+output "server_origin" {
+  description = "The API Gateway hostname behind Cloudflare. The pipeline checks it refuses direct requests."
+  value       = local.server_on ? module.server_api[0].target_domain_name : null
 }
 
 output "zone_id" {
@@ -262,9 +309,7 @@ output "purge_hostnames" {
 # Public values baked into the site build as PUBLIC_* variables.
 output "build_env" {
   value = merge(
-    {
-      PUBLIC_API_URL = module.api.url
-    },
+    local.api_on ? { PUBLIC_API_URL = module.api[0].url } : {},
     local.contact_on && local.shared.turnstile_site_key != null ? { PUBLIC_TURNSTILE_SITE_KEY = local.shared.turnstile_site_key } : {},
     local.is_prod && try(local.shared.cloudflare_analytics_token, null) != null ? { PUBLIC_CF_ANALYTICS_TOKEN = local.shared.cloudflare_analytics_token } : {},
     local.auth_on ? {

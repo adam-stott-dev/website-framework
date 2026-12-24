@@ -65,6 +65,14 @@ output "api_url" {
   value = module.site.api_url
 }
 
+output "server_function_name" {
+  value = module.site.server_function_name
+}
+
+output "server_origin" {
+  value = module.site.server_origin
+}
+
 output "zone_id" {
   value = module.site.zone_id
 }

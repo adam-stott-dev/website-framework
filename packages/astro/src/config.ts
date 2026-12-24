@@ -10,7 +10,8 @@ export interface SiteConfig {
   github: { repository: string };
   aws: { region: string; stateBucket: string };
   cloudflare: { accountId: string };
-  environments: Record<string, { siteHostname: string; apiHostname: string }>;
+  /** apiHostname can be left out when a server-rendered site serves its own API routes. */
+  environments: Record<string, { siteHostname: string; apiHostname?: string }>;
   legal?: SiteLegal;
   features?: SiteFeatures;
 }
@@ -33,6 +34,12 @@ export interface ServerFeature {
   timeoutSeconds?: number;
   /** Most copies of the function that may run at once. Null or left out means no limit of its own. */
   reservedConcurrency?: number | null;
+  /** Requests a second API Gateway lets through in production. Default 25. Other environments get at most 10. */
+  requestsPerSecond?: number;
+  /** How far a short spike may go above requestsPerSecond. Default 50. Other environments get at most 20. */
+  burst?: number;
+  /** Which of the two origin secrets Cloudflare sends. Switch it to replace the other one. Default a. */
+  originSecret?: 'a' | 'b';
 }
 
 export interface SiteFeatures {
@@ -69,6 +76,7 @@ export interface ResolvedEnvironment {
   /** dev, staging, prod, preview or local. */
   name: string;
   siteUrl: string;
+  /** The separate API's address, or the site's own when it has none. */
   apiUrl: string;
   /** Path the site is served under, e.g. /pr-42/ for a pull request preview. */
   base: string;
@@ -104,7 +112,7 @@ export function resolveEnvironment(config: SiteConfig, env: NodeJS.ProcessEnv = 
     return {
       name,
       siteUrl: `https://${preview.hostname}`,
-      apiUrl: env.PUBLIC_API_URL ?? `https://${dev.apiHostname}`,
+      apiUrl: env.PUBLIC_API_URL ?? `https://${dev.apiHostname ?? preview.hostname}`,
       base: `/${path}/`,
       indexable: false,
     };
@@ -115,7 +123,7 @@ export function resolveEnvironment(config: SiteConfig, env: NodeJS.ProcessEnv = 
   return {
     name,
     siteUrl: `https://${target.siteHostname}`,
-    apiUrl: env.PUBLIC_API_URL ?? `https://${target.apiHostname}`,
+    apiUrl: env.PUBLIC_API_URL ?? `https://${target.apiHostname ?? target.siteHostname}`,
     base: '/',
     indexable: name === 'prod',
   };

@@ -7,8 +7,27 @@ variable "zone_id" {
 }
 
 variable "site_hostnames" {
-  description = "Hostnames served from S3 (all environments, plus previews)."
+  description = "Hostnames that serve pages (all environments, plus previews)."
   type        = list(string)
+}
+
+variable "server_sites" {
+  description = "The site hostnames whose pages are rendered on request, with the S3 website endpoint their assets come from. The rest are static and served from S3."
+  type        = map(object({ asset_host = string }))
+  default     = {}
+}
+
+variable "server_asset_paths" {
+  description = "Paths on server-rendered sites that come from S3. One ending in / matches everything under it."
+  type        = list(string)
+  default     = ["/_astro/"]
+}
+
+variable "origin_secrets" {
+  description = "For each server-rendered hostname, the secret Cloudflare adds to requests so the origin knows they came through it."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
 }
 
 variable "api_hostnames" {
@@ -66,6 +85,18 @@ variable "content_security_policy" {
 }
 
 locals {
+  static_hostnames = [for h in var.site_hostnames : h if !contains(keys(var.server_sites), h)]
+  static_set       = join(" ", [for h in local.static_hostnames : "${local.quote}${h}${local.quote}"])
+
+  # Matches the paths S3 serves for server-rendered sites.
+  asset_files = [for p in var.server_asset_paths : p if !endswith(p, "/")]
+  asset_expression = join(" or ", concat(
+    [for p in var.server_asset_paths : "starts_with(http.request.uri.path, \"${p}\")" if endswith(p, "/")],
+    length(local.asset_files) == 0 ? [] : ["http.request.uri.path in {${join(" ", [for p in local.asset_files : "${local.quote}${p}${local.quote}"])}}"],
+  ))
+}
+
+locals {
   quote     = "\""
   site_set  = join(" ", [for h in var.site_hostnames : "${local.quote}${h}${local.quote}"])
   api_set   = join(" ", [for h in var.api_hostnames : "${local.quote}${h}${local.quote}"])
@@ -106,16 +137,19 @@ resource "cloudflare_zone_setting" "this" {
 # S3 website endpoints only speak HTTP, so Cloudflare talks to them over HTTP.
 # Visitors still only ever use HTTPS (always_use_https), and the bucket only
 # accepts Cloudflare's IPs.
+#
+# Server-rendered sites aren't listed: API Gateway has a certificate, and Cloud
+# Connector picks the right mode for the assets it sends to S3.
 resource "cloudflare_ruleset" "config" {
   zone_id     = var.zone_id
   name        = "Website framework: configuration rules"
   description = "Origin SSL mode for S3-hosted sites"
   kind        = "zone"
   phase       = "http_config_settings"
-  rules = [{
+  rules = [for set in compact([local.static_set]) : {
     ref               = "s3_origin_ssl"
     description       = "S3 website origins are HTTP only"
-    expression        = "(http.host in {${local.site_set}})"
+    expression        = "(http.host in {${set}})"
     action            = "set_config"
     action_parameters = { ssl = "flexible" }
     enabled           = true
@@ -131,11 +165,11 @@ resource "cloudflare_ruleset" "cache" {
   description = "Edge caching for static sites"
   kind        = "zone"
   phase       = "http_request_cache_settings"
-  rules = [
-    {
+  rules = concat(
+    [for set in compact([local.static_set]) : {
       ref         = "cache_static_sites"
       description = "Cache everything on static site hosts, respecting origin headers"
-      expression  = "(http.host in {${local.site_set}})"
+      expression  = "(http.host in {${set}})"
       action      = "set_cache_settings"
       action_parameters = {
         cache       = true
@@ -143,16 +177,16 @@ resource "cloudflare_ruleset" "cache" {
         browser_ttl = { mode = "respect_origin" }
       }
       enabled = true
-    },
-    {
+    }],
+    [for set in compact([local.api_set]) : {
       ref               = "bypass_api"
       description       = "Never cache API responses"
-      expression        = "(http.host in {${local.api_set}})"
+      expression        = "(http.host in {${set}})"
       action            = "set_cache_settings"
       action_parameters = { cache = false }
       enabled           = true
-    },
-  ]
+    }],
+  )
 }
 
 resource "cloudflare_ruleset" "response_headers" {
@@ -191,22 +225,22 @@ resource "cloudflare_ruleset" "waf" {
   description = "Cheap protection for static sites and the API"
   kind        = "zone"
   phase       = "http_request_firewall_custom"
-  rules = [
-    {
+  rules = concat(
+    [for set in compact([local.static_set]) : {
       ref         = "static_methods"
       description = "Static sites only answer GET and HEAD"
-      expression  = "(http.host in {${local.site_set}} and not http.request.method in {\"GET\" \"HEAD\"})"
+      expression  = "(http.host in {${set}} and not http.request.method in {\"GET\" \"HEAD\"})"
       action      = "block"
       enabled     = true
-    },
-    {
+    }],
+    [{
       ref         = "probe_paths"
       description = "Block scans for files these sites never have"
       expression  = "(http.request.uri.path contains \"/.env\" or http.request.uri.path contains \"/.git\" or http.request.uri.path contains \"/wp-admin\" or http.request.uri.path contains \"/wp-login\" or http.request.uri.path contains \"/xmlrpc.php\" or http.request.uri.path contains \"/phpmyadmin\")"
       action      = "block"
       enabled     = true
-    },
-  ]
+    }],
+  )
 }
 
 # Per-IP rate limit on API paths that send email or write data. The free plan
@@ -288,6 +322,50 @@ resource "cloudflare_ruleset" "redirects" {
   kind        = "zone"
   phase       = "http_request_dynamic_redirect"
   rules       = concat(local.maintenance_rules, local.redirect_rules)
+}
+
+# ---- Server-rendered sites ----
+
+# Pages go to the hostname's DNS target, API Gateway. Cloud Connector sends asset
+# paths to the site's S3 bucket instead (the free plan allows 10 of these rules).
+resource "cloudflare_cloud_connector_rules" "assets" {
+  count   = length(var.server_sites) > 0 ? 1 : 0
+  zone_id = var.zone_id
+  rules = [for host, site in var.server_sites : {
+    description                    = "Assets for ${host}"
+    enabled                        = true
+    expression                     = "(http.host eq \"${host}\" and (${local.asset_expression}))"
+    cloud_connector_rules_provider = "aws_s3"
+    parameters                     = { host = site.asset_host }
+  }]
+
+  lifecycle {
+    precondition {
+      condition     = length(local.asset_expression) < 3900
+      error_message = "web/public has too many files at its top level for one Cloudflare rule. Move some into a folder."
+    }
+  }
+}
+
+# The header is only for the server. Requests for assets go to S3 over HTTP, so
+# they must not carry the secret.
+resource "cloudflare_ruleset" "origin_secret" {
+  count       = length(var.server_sites) > 0 ? 1 : 0
+  zone_id     = var.zone_id
+  name        = "Website framework: origin secret"
+  description = "Proves to the server that a request came through Cloudflare"
+  kind        = "zone"
+  phase       = "http_request_late_transform"
+  rules = [for host, site in var.server_sites : {
+    ref         = "origin_secret_${replace(host, "/[^a-zA-Z0-9]/", "_")}"
+    description = "Origin secret for ${host}"
+    expression  = "(http.host eq \"${host}\" and not (${local.asset_expression}))"
+    action      = "rewrite"
+    action_parameters = {
+      headers = { "X-Origin-Secret" = { operation = "set", value = var.origin_secrets[host] } }
+    }
+    enabled = true
+  }]
 }
 
 output "content_security_policy" {

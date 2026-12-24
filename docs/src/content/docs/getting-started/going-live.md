@@ -34,6 +34,7 @@ Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom t
 | Zone → DNS | Edit |
 | Zone → Zone Settings | Edit |
 | Zone → Config Rules, Cache Rules, Transform Rules, Single Redirect, Zone WAF | Edit |
+| Zone → Cloud Connector | Edit (only for server-rendered sites) |
 | Zone → Cache Purge | Purge |
 | Account → Turnstile | Edit |
 | Account → Account Analytics (Web Analytics) | Edit |

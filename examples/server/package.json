@@ -12,7 +12,8 @@
     "build": "pnpm --filter @server-example/web build",
     "typecheck": "pnpm --filter @server-example/web typecheck",
     "test:e2e": "playwright test",
-    "test:lambda": "node scripts/test-lambda.mjs"
+    "test:lambda": "node scripts/test-lambda.mjs",
+    "tf": "bash scripts/tf.sh"
   },
   "devDependencies": {
     "@adam-stott-dev/site-infra": "workspace:*",

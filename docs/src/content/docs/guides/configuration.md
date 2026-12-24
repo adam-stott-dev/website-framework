@@ -14,7 +14,7 @@ description: Every setting in site.config.json.
 | `github.repository` | The `owner/repo` allowed to assume the deploy roles |
 | `aws.region`, `aws.stateBucket` | Where everything lives and where Terraform state goes |
 | `cloudflare.accountId` | For Turnstile and Web Analytics |
-| `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod |
+| `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod. A server-rendered site that serves its own API routes can leave `apiHostname` out |
 | `legal` | `operator`, `contactEmail`, `postalAddress`, `jurisdiction`, `lastUpdated`: fills the privacy and cookie policy pages. See [Site features](../site-features/#privacy-and-cookie-policies) |
 
 ## Feature switches
@@ -31,7 +31,7 @@ description: Every setting in site.config.json.
 | `monitoring` | budget only | `alarmEmail`, `alarmsIn` (default `["prod"]`), `uptimeIn` (default `["prod"]`), `monthlyBudgetUsd` |
 | `auth` | off | Cognito sign-in. See [API](../api/#signed-in-users) |
 | `database` | off | A DynamoDB table. See [API](../api/#storing-data) |
-| `server` | off | Renders pages on request in Lambda. In progress: builds work, deploys don't yet. See below |
+| `server` | off | Renders pages on request in Lambda. See [Server output](#server-output) |
 | `i18n` | `en` only | List more `locales` to turn on Astro's i18n routing |
 
 Hostnames should stay one level below the domain (`api-dev.example.com`, not `api.dev.example.com`): Cloudflare's free certificate covers only one level of subdomain.
@@ -41,7 +41,7 @@ Hostnames should stay one level below the domain (`api-dev.example.com`, not `ap
 Static sites don't need any of this. Setting `features.server.enabled` to `true` makes the framework build the site as a Node server and package it for Lambda in `web/dist/lambda`. The site also needs the adapter: `pnpm --filter @site/web add @astrojs/node`.
 
 :::caution
-Server mode is being built in stages. The deploy workflows refuse server-rendered sites until routing from Cloudflare to the function is in place.
+Server mode is being built in stages. Pages aren't cached at Cloudflare yet, so every visit runs the function, and pull request previews are switched off.
 :::
 
 | Setting | Default | Notes |
@@ -49,6 +49,9 @@ Server mode is being built in stages. The deploy workflows refuse server-rendere
 | `memoryMb` | `1024` | More memory also means more CPU |
 | `timeoutSeconds` | `15` | At most 30, which is when API Gateway gives up |
 | `reservedConcurrency` | none | Most copies that may run at once. AWS keeps 100 of an account's concurrency unreserved, so a new account may not be able to set it |
+| `requestsPerSecond` | `25` | Above this, API Gateway answers 429. Other environments get at most 10 |
+| `burst` | `50` | How far a short spike may go above that. Other environments get at most 20 |
+| `originSecret` | `a` | Which origin secret Cloudflare sends. See [Security](../security/#the-origin-secret) |
 
 - Pages render on request unless they set `export const prerender = true`.
 - A `robots.txt` or `llms.txt` route in `src/pages` replaces the generated file.

@@ -40,6 +40,6 @@ describe('packageServer', () => {
     expect(existsSync(join(dir, 'lambda/client/favicon.svg'))).toBe(true);
     expect(existsSync(join(dir, 'lambda/old.txt'))).toBe(false);
     expect(statSync(join(dir, 'lambda/run.sh')).mode & 0o111).toBe(0o111);
-    expect(readFileSync(join(dir, 'lambda/run.sh'), 'utf8')).toContain('exec node server/entry.mjs');
+    expect(readFileSync(join(dir, 'lambda/run.sh'), 'utf8')).toContain('exec node start.mjs');
   });
 });

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const ADAPTER_IMAGE = 'public.ecr.aws/awsguru/aws-lambda-adapter:1.0.1';
 const HOST = 'server.example.com';
+const SECRET = 'current-secret';
 const NAME = 'server-example-lambda-test';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const docker = (args, options = {}) => execFileSync('docker', args, { encoding: 'utf8', cwd: root, ...options });
@@ -21,13 +22,13 @@ COPY web/dist/lambda/ /var/task/
 CMD ["run.sh"]
 `;
 
-async function invoke(port, path, query = '') {
+async function invoke(port, path, { query = '', secret = SECRET } = {}) {
   const event = {
     version: '2.0',
     routeKey: '$default',
     rawPath: path,
     rawQueryString: query,
-    headers: { host: HOST, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443' },
+    headers: { host: HOST, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443', ...(secret ? { 'x-origin-secret': secret } : {}) },
     requestContext: {
       accountId: '123456789012',
       apiId: 'test',
@@ -52,6 +53,7 @@ docker(['build', '--quiet', '--tag', NAME, '--file', '-', '.'], { input: dockerf
 // The emulator in the image listens on 8080, so the site's server uses another port here.
 docker([
   'run', '--detach', '--rm', '--read-only', '--tmpfs', '/tmp', '--name', NAME, '--publish', '127.0.0.1::8080',
+  '--env', `ORIGIN_SECRETS=${SECRET},next-secret`,
   '--env', 'AWS_LAMBDA_EXEC_WRAPPER=/opt/bootstrap',
   '--env', 'PORT=3000', '--env', 'AWS_LWA_PORT=3000', '--env', 'AWS_LWA_READINESS_CHECK_PROTOCOL=tcp',
   NAME,
@@ -79,8 +81,13 @@ try {
 
   assert.equal((await invoke(port, '/nothing-here')).status, 404);
 
+  // Requests that skipped Cloudflare don't have the secret.
+  assert.equal((await invoke(port, '/', { secret: '' })).status, 403);
+  assert.equal((await invoke(port, '/', { secret: 'guess' })).status, 403);
+  assert.equal((await invoke(port, '/', { secret: 'next-secret' })).status, 200);
+
   // The site sees its public address, not the server's own http://localhost:3000.
-  const search = await invoke(port, '/api/search', 'q=nosferatu');
+  const search = await invoke(port, '/api/search', { query: 'q=nosferatu' });
   assert.deepEqual(JSON.parse(search.body), { origin: `https://${HOST}`, results: [{ slug: 'nosferatu', title: 'Nosferatu', year: 1922 }] });
 
   console.log('The package works in the Lambda image.');

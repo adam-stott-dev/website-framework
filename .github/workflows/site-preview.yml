@@ -49,21 +49,16 @@ jobs:
           scope: '@adam-stott-dev'
       - run: pnpm install --frozen-lockfile
 
-      # The pipeline can't route visitors to the server function yet, and uploading
-      # this build to S3 would publish the server's code.
-      - name: Stop if the site is server-rendered
-        run: |
-          if [ "$(node -p 'require("./site.config.json").features?.server?.enabled === true')" = "true" ]; then
-            echo "::error::Server-rendered sites (features.server) can't be deployed by this workflow yet."
-            exit 1
-          fi
-
       - name: Read site config
         id: config
         run: |
           node -e '
             const c = require("./site.config.json");
-            const p = c.features && c.features.previews;
+            let p = c.features && c.features.previews;
+            if (p && p.enabled && c.features.server?.enabled) {
+              console.log("::notice::Previews do not support server-rendered sites yet.");
+              p = null;
+            }
             if (!p || !p.enabled) { console.log("Previews are off in site.config.json"); }
             const out = [`enabled=${!!(p && p.enabled)}`, `host=${p ? p.hostname : ""}`, `slug=${c.slug}`, `bucket=${c.aws.stateBucket}`, `region=${c.aws.region}`];
             require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
