@@ -11,7 +11,7 @@ description: Every setting in site.config.json.
 | `slug` | Short id used to name AWS resources (`<slug>-prod-api`) |
 | `domain` | The Cloudflare zone |
 | `locale` | e.g. `en_GB`, for `og:locale`, `<html lang>` and dates |
-| `github.repository` | The `owner/repo` allowed to assume the deploy roles |
+| `github.repository` | The `owner/repo` allowed to assume the deploy roles. If you rename or transfer the repository, update this and re-run the bootstrap stack |
 | `aws.region`, `aws.stateBucket` | Where everything lives and where Terraform state goes |
 | `cloudflare.accountId` | For Turnstile and Web Analytics |
 | `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod |

@@ -67,10 +67,27 @@ data "aws_iam_policy_document" "trust" {
       variable = "${local.provider_url}:aud"
       values   = ["sts.amazonaws.com"]
     }
+    # Repositories created, renamed or transferred after 15 July 2026 have
+    # numeric ids in their subject. The ids aren't known here, so they are
+    # wildcards; the exact repository and environment checks below keep every
+    # other repository out.
+    condition {
+      test     = "StringLike"
+      variable = "${local.provider_url}:sub"
+      values = [
+        "repo:${var.repository}:environment:${each.key}",
+        "repo:${replace(var.repository, "/", "@*/")}@*:environment:${each.key}",
+      ]
+    }
     condition {
       test     = "StringEquals"
-      variable = "${local.provider_url}:sub"
-      values   = ["repo:${var.repository}:environment:${each.key}"]
+      variable = "${local.provider_url}:repository"
+      values   = [var.repository]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "${local.provider_url}:environment"
+      values   = [each.key]
     }
   }
 }
