@@ -1,6 +1,6 @@
 {
   "name": "@adam-stott-dev/site-astro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Astro integration and components for framework sites: SEO, sitemap, robots.txt, llms.txt, design tokens, accessible components, contact form, analytics and cookie consent.",
   "license": "MIT",
   "type": "module",
