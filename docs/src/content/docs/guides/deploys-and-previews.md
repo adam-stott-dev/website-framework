@@ -19,7 +19,7 @@ Each deploy:
 5. purges the hostname from Cloudflare's cache
 6. checks the site and `/health` respond
 
-AWS access uses GitHub's OIDC token, so no AWS keys are stored anywhere. Each environment's role can only be assumed by jobs running in the matching GitHub Environment. If you rename or transfer the repository, update `github.repository` in `site.config.json` and re-run the bootstrap stack.
+AWS access uses GitHub's OIDC token, so no AWS keys are stored anywhere. Each environment's role can only be assumed by jobs running in the matching GitHub Environment.
 
 The workflows live in the framework repo and sites call them, so improvements reach every site. Pin `@main` to a tag in your site's workflows to take changes on your own schedule.
 
