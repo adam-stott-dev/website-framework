@@ -24,7 +24,19 @@ export interface SiteLegal {
   lastUpdated: string;
 }
 
+/** Server-rendered pages: the site runs as a Node server in Lambda instead of static files. */
+export interface ServerFeature {
+  enabled: boolean;
+  /** Lambda memory in MB, which also sets its share of CPU. Default 1024. */
+  memoryMb?: number;
+  /** Longest a request may take, in seconds. Default 15. API Gateway gives up after 30. */
+  timeoutSeconds?: number;
+  /** Most copies of the function that may run at once. Null or left out means no limit of its own. */
+  reservedConcurrency?: number | null;
+}
+
 export interface SiteFeatures {
+  server?: ServerFeature;
   contactForm?: { enabled: boolean; toEmail: string; fromEmail: string };
   search?: { enabled: boolean };
   maintenance?: { environments: string[] };

@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { films } from '../films';
+---
+
+<BaseLayout>
+  <h1>Films</h1>
+  <ul>
+    {films.map((film) => <li><a href={`/film/${film.slug}`}>{film.title}</a></li>)}
+  </ul>
+  <p>Rendered at <time data-rendered-at>{new Date().toISOString()}</time></p>
+</BaseLayout>

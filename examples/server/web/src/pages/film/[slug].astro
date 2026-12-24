@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { films } from '../../films';
+
+const film = films.find((f) => f.slug === Astro.params.slug);
+if (!film) return Astro.rewrite('/404');
+---
+
+<BaseLayout title={film.title} description={`${film.title} (${film.year})`}>
+  <h1>{film.title}</h1>
+  <p>Released in {film.year}.</p>
+  <p><a href="/">All films</a></p>
+</BaseLayout>

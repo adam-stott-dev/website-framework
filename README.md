@@ -37,6 +37,7 @@ packages/
 template/        the starter site that create-site copies
 examples/
   showcase/      an example site with every feature on, used for end-to-end tests
+  server/        an example site that renders pages on request
 docs/            the Starlight documentation site
 .github/workflows/
   ci.yml, release.yml, docs.yml                  this repo's own workflows

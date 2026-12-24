@@ -1,0 +1,31 @@
+---
+import Seo from '@adam-stott-dev/site-astro/components/Seo.astro';
+import SkipLink from '@adam-stott-dev/site-astro/components/SkipLink.astro';
+import '@adam-stott-dev/site-astro/styles/tokens.css';
+import '@adam-stott-dev/site-astro/styles/base.css';
+import config from '../../../site.config.json';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = config.description } = Astro.props;
+const prod = import.meta.env.PUBLIC_DEPLOY_ENV === 'prod';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo title={title} description={description} siteName={config.name} locale={config.locale} noindex={!prod} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <SkipLink />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+  </body>
+</html>

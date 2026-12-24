@@ -1,8 +1,8 @@
 name: CI
 
 # Builds and tests the framework packages, then builds and tests the starter
-# template and the showcase example site (every feature switched on) against
-# them, so a package change that breaks sites fails here.
+# template, the showcase example site (every feature switched on) and the
+# server-rendered example against them, so a package change that breaks sites fails here.
 on:
   pull_request:
   push:
@@ -33,8 +33,8 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
-      - name: Build the template, the showcase site and the docs
-        run: pnpm build:template && pnpm build:showcase && pnpm build:docs
+      - name: Build the template, the example sites and the docs
+        run: pnpm build:template && pnpm build:showcase && pnpm build:server-example && pnpm build:docs
       - name: Pack the create-site CLI
         run: pnpm --filter @adam-stott-dev/create-site pack --pack-destination "$RUNNER_TEMP"
       - name: Create a site from the template
@@ -50,6 +50,8 @@ jobs:
         run: pnpm --dir examples/showcase test:e2e
       - name: Lighthouse (showcase)
         run: pnpm --dir examples/showcase lighthouse
+      - name: Playwright tests (server example)
+        run: pnpm --dir examples/server test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -59,7 +61,28 @@ jobs:
             template/.lighthouseci/
             examples/showcase/playwright-report/
             examples/showcase/.lighthouseci/
+            examples/server/playwright-report/
           retention-days: 14
+
+  # The function runs on arm64, so this checks the package on that architecture.
+  server-lambda:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - name: Build the server example for production
+        run: pnpm build:server-example
+        env:
+          DEPLOY_ENV: prod
+      - name: Run the package in the Lambda image
+        run: pnpm --dir examples/server test:lambda
 
   terraform:
     runs-on: ubuntu-latest

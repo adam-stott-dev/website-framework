@@ -49,6 +49,15 @@ jobs:
           scope: '@adam-stott-dev'
       - run: pnpm install --frozen-lockfile
 
+      # The pipeline can't route visitors to the server function yet, and uploading
+      # this build to S3 would publish the server's code.
+      - name: Stop if the site is server-rendered
+        run: |
+          if [ "$(node -p 'require("./site.config.json").features?.server?.enabled === true')" = "true" ]; then
+            echo "::error::Server-rendered sites (features.server) can't be deployed by this workflow yet."
+            exit 1
+          fi
+
       - name: Read site config
         id: config
         run: |

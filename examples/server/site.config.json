@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/@adam-stott-dev/site-infra/site.config.schema.json",
+  "name": "Framework Server Example",
+  "slug": "fw-server",
+  "description": "An example site that renders its pages on request, used to test the framework's server mode.",
+  "domain": "server.example.com",
+  "locale": "en_GB",
+  "legal": {
+    "operator": "Example Ltd",
+    "contactEmail": "privacy@example.com",
+    "postalAddress": "",
+    "jurisdiction": "the United Kingdom",
+    "lastUpdated": "2026-12-20"
+  },
+  "github": {
+    "repository": "adam-stott-dev/website-framework"
+  },
+  "aws": {
+    "region": "eu-west-2",
+    "stateBucket": "fw-server-tfstate"
+  },
+  "cloudflare": {
+    "accountId": "00000000000000000000000000000000"
+  },
+  "environments": {
+    "dev": {
+      "siteHostname": "dev.server.example.com",
+      "apiHostname": "api-dev.server.example.com"
+    },
+    "prod": {
+      "siteHostname": "server.example.com",
+      "apiHostname": "api.server.example.com"
+    }
+  },
+  "features": {
+    "server": {
+      "enabled": true,
+      "memoryMb": 1024,
+      "timeoutSeconds": 15,
+      "reservedConcurrency": null
+    },
+    "search": {
+      "enabled": false
+    }
+  }
+}
