@@ -7,6 +7,6 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@site/web", "@site/api", "example-site", "@showcase/web", "@showcase/api", "example-showcase", "docs"],
+  "ignore": ["@site/web", "@site/api", "example-site", "@showcase/web", "@showcase/api", "example-showcase", "@server-example/web", "example-server", "docs"],
   "privatePackages": { "version": false, "tag": false }
 }

@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+// Built once like a static site's pages, to show both kinds working together.
+export const prerender = true;
+---
+
+<BaseLayout title="About" description="How this example works.">
+  <h1>About</h1>
+  <p>This page is built ahead of time. The film pages are rendered on request.</p>
+  <p><a href="/">All films</a></p>
+</BaseLayout>

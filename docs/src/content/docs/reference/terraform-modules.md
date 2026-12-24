@@ -13,6 +13,7 @@ Sites use the three stacks, but every module can be used on its own from `node_m
 | `site-dns` | A proxied Cloudflare record |
 | `cloudflare-zone` | TLS settings, origin SSL, cache rules, security headers, noindex for non-prod, WAF rules, rate limit |
 | `lambda-api` | Lambda, IAM, logs, HTTP API, throttling, ACM certificate, custom domain and DNS |
+| `server-function` | arm64 Lambda with the Web Adapter that runs a server-rendered site (`features.server`), IAM, logs |
 | `ses-domain` | SES domain identity, DKIM, MAIL FROM, DMARC, verified recipients |
 | `turnstile` | Turnstile widget with its secret in SSM |
 | `web-analytics` | Cloudflare Web Analytics site |

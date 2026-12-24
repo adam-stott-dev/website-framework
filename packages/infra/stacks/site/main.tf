@@ -36,6 +36,7 @@ locals {
   contact_on  = try(local.features.contactForm.enabled, false)
   auth_on     = try(local.features.auth.enabled, false)
   db_on       = try(local.features.database.enabled, false)
+  server_on   = try(local.features.server.enabled, false)
   alarm_email = try(local.features.monitoring.alarmEmail, "")
   alarms_on   = local.alarm_email != "" && contains(try(local.features.monitoring.alarmsIn, ["prod"]), var.environment)
 
@@ -198,6 +199,24 @@ module "api" {
   )
 }
 
+# ---- Server-rendered pages (features.server) ----
+
+module "server" {
+  count                = local.server_on ? 1 : 0
+  source               = "../../modules/server-function"
+  name                 = "${local.name}-server"
+  runtime              = var.lambda_runtime
+  memory_mb            = coalesce(try(local.features.server.memoryMb, null), 1024)
+  timeout_seconds      = coalesce(try(local.features.server.timeoutSeconds, null), 15)
+  reserved_concurrency = try(local.features.server.reservedConcurrency, null)
+  tags                 = local.tags
+
+  environment_variables = {
+    APP_ENV   = var.environment
+    SITE_NAME = var.config.name
+  }
+}
+
 module "monitoring" {
   count         = local.alarms_on ? 1 : 0
   source        = "../../modules/monitoring"
@@ -224,6 +243,11 @@ output "site_url" {
 
 output "api_url" {
   value = module.api.url
+}
+
+output "server_function_name" {
+  description = "The function the pipeline deploys a server-rendered site to. Null for static sites."
+  value       = local.server_on ? module.server[0].function_name : null
 }
 
 output "zone_id" {

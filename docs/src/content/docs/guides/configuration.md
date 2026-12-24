@@ -31,6 +31,26 @@ description: Every setting in site.config.json.
 | `monitoring` | budget only | `alarmEmail`, `alarmsIn` (default `["prod"]`), `uptimeIn` (default `["prod"]`), `monthlyBudgetUsd` |
 | `auth` | off | Cognito sign-in. See [API](../api/#signed-in-users) |
 | `database` | off | A DynamoDB table. See [API](../api/#storing-data) |
+| `server` | off | Renders pages on request in Lambda. In progress: builds work, deploys don't yet. See below |
 | `i18n` | `en` only | List more `locales` to turn on Astro's i18n routing |
 
 Hostnames should stay one level below the domain (`api-dev.example.com`, not `api.dev.example.com`): Cloudflare's free certificate covers only one level of subdomain.
+
+## Server output
+
+Static sites don't need any of this. Setting `features.server.enabled` to `true` makes the framework build the site as a Node server and package it for Lambda in `web/dist/lambda`. The site also needs the adapter: `pnpm --filter @site/web add @astrojs/node`.
+
+:::caution
+Server mode is being built in stages. The deploy workflows refuse server-rendered sites until routing from Cloudflare to the function is in place.
+:::
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `memoryMb` | `1024` | More memory also means more CPU |
+| `timeoutSeconds` | `15` | At most 30, which is when API Gateway gives up |
+| `reservedConcurrency` | none | Most copies that may run at once. AWS keeps 100 of an account's concurrency unreserved, so a new account may not be able to set it |
+
+- Pages render on request unless they set `export const prerender = true`.
+- A `robots.txt` or `llms.txt` route in `src/pages` replaces the generated file.
+- Astro sessions are off unless you set a session driver, because a function's own files are read-only.
+- `examples/server` in the framework repo is a small working site.

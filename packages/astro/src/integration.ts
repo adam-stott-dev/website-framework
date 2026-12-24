@@ -6,6 +6,7 @@ import type { AstroIntegration } from 'astro';
 import type { ResolvedEnvironment, SiteConfig } from './config.ts';
 import { llmsTxt, pageSummary, type LlmsPage } from './llms.ts';
 import { robotsTxt } from './robots.ts';
+import { serverModeConfig, serverPackager } from './server-build.ts';
 
 export interface SiteFrameworkOptions {
   config: SiteConfig;
@@ -39,15 +40,22 @@ export interface SiteFrameworkOptions {
  * Adds the framework's build-time SEO to an Astro site: a sitemap, a
  * robots.txt that welcomes search and AI crawlers (and blocks everything
  * outside production), and an llms.txt built from the pages' titles and
- * descriptions. A robots.txt or llms.txt in public/ wins over the generated one.
+ * descriptions. A robots.txt or llms.txt in public/ wins over the generated one,
+ * and so does a route of the same name in src/pages.
+ *
+ * With features.server on in site.config.json, it also switches the site to
+ * server output and packages the build for Lambda in dist/lambda.
  */
 export function siteFramework(options: SiteFrameworkOptions): AstroIntegration {
   const { config, environment } = options;
+  const serverMode = config.features?.server?.enabled === true;
+  let routePatterns = new Set<string>();
 
   return {
     name: '@adam-stott-dev/site-astro',
     hooks: {
-      'astro:config:setup': ({ updateConfig }) => {
+      'astro:config:setup': async ({ updateConfig, config: astroConfig }) => {
+        if (serverMode) updateConfig(await serverModeConfig(astroConfig, environment));
         if (options.sitemap !== false) {
           updateConfig({
             integrations: [
@@ -58,13 +66,19 @@ export function siteFramework(options: SiteFrameworkOptions): AstroIntegration {
             ],
           });
         }
+        // Last, so the package includes the files the integrations above write.
+        if (serverMode) updateConfig({ integrations: [serverPackager()] });
+      },
+
+      'astro:routes:resolved': ({ routes }) => {
+        routePatterns = new Set(routes.map((route) => route.pattern));
       },
 
       'astro:build:done': async ({ dir, pages, logger }) => {
         const out = (file: string) => fileURLToPath(new URL(file, dir));
         const siteRoot = new URL(environment.base, environment.siteUrl);
 
-        if (!existsSync(out('robots.txt'))) {
+        if (!existsSync(out('robots.txt')) && !routePatterns.has('/robots.txt')) {
           await writeFile(
             out('robots.txt'),
             robotsTxt({
@@ -78,7 +92,7 @@ export function siteFramework(options: SiteFrameworkOptions): AstroIntegration {
           logger.info(`robots.txt written (${environment.indexable ? 'indexable' : 'noindex'})`);
         }
 
-        if (options.llms !== false && !existsSync(out('llms.txt'))) {
+        if (options.llms !== false && !existsSync(out('llms.txt')) && !routePatterns.has('/llms.txt')) {
           const sections = options.llms?.sections ?? {};
           const exclude = options.llms?.exclude ?? [];
           const grouped: Record<string, LlmsPage[]> = { Pages: [] };
@@ -105,7 +119,8 @@ export function siteFramework(options: SiteFrameworkOptions): AstroIntegration {
           logger.info('llms.txt written');
         }
 
-        if (options.search !== false) {
+        // A server site with no prerendered pages has nothing for Pagefind to index.
+        if (options.search !== false && !(serverMode && pages.length === 0)) {
           // Static search: Pagefind indexes the built HTML into small files the
           // browser fetches on demand, so search needs no server or service.
           const pagefind = await import('pagefind');
