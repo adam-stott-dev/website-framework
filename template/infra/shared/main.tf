@@ -43,10 +43,16 @@ module "shared" {
   source    = "../../node_modules/@adam-stott-dev/site-infra/stacks/shared"
   config    = local.config
   redirects = local.redirects
+  # On server-rendered sites, Cloudflare fetches these from S3 instead of the server.
+  public_files = fileset("${path.module}/../../web/public", "**")
 }
 
 output "zone_id" {
   value = module.shared.zone_id
+}
+
+output "origin_secret_parameters" {
+  value = module.shared.origin_secret_parameters
 }
 
 output "ses_identity_arn" {

@@ -6,6 +6,9 @@
 # Terraform creates the function with a placeholder, because the site is built
 # after Terraform has run (the build needs its outputs). The deploy pipeline
 # uploads the real code, and Terraform leaves that alone afterwards.
+#
+# Visitors reach the "live" alias, which points at one published version. A deploy
+# publishes a new version and then moves the alias, and a rollback moves it back.
 
 variable "name" {
   description = "Function name, e.g. mysite-prod-server."
@@ -139,6 +142,7 @@ resource "aws_lambda_function" "fn" {
   timeout          = var.timeout_seconds
   filename         = data.archive_file.placeholder.output_path
   source_code_hash = data.archive_file.placeholder.output_base64sha256
+  publish          = true
   layers           = ["arn:aws:lambda:${data.aws_region.current.region}:753240598075:layer:LambdaAdapterLayerArm64:${var.web_adapter_layer_version}"]
 
   reserved_concurrent_executions = coalesce(var.reserved_concurrency, -1)
@@ -166,6 +170,17 @@ resource "aws_lambda_function" "fn" {
   depends_on = [aws_iam_role_policy.logs]
 }
 
+resource "aws_lambda_alias" "live" {
+  name             = "live"
+  description      = "The version visitors get. Moved by the deploy pipeline."
+  function_name    = aws_lambda_function.fn.function_name
+  function_version = aws_lambda_function.fn.version
+
+  lifecycle {
+    ignore_changes = [function_version]
+  }
+}
+
 output "function_name" {
   value = aws_lambda_function.fn.function_name
 }
@@ -174,8 +189,12 @@ output "function_arn" {
   value = aws_lambda_function.fn.arn
 }
 
-output "invoke_arn" {
-  value = aws_lambda_function.fn.invoke_arn
+output "alias_name" {
+  value = aws_lambda_alias.live.name
+}
+
+output "alias_invoke_arn" {
+  value = aws_lambda_alias.live.invoke_arn
 }
 
 output "function_role_name" {

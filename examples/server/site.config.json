@@ -24,12 +24,10 @@
   },
   "environments": {
     "dev": {
-      "siteHostname": "dev.server.example.com",
-      "apiHostname": "api-dev.server.example.com"
+      "siteHostname": "dev.server.example.com"
     },
     "prod": {
-      "siteHostname": "server.example.com",
-      "apiHostname": "api.server.example.com"
+      "siteHostname": "server.example.com"
     }
   },
   "features": {
@@ -37,7 +35,9 @@
       "enabled": true,
       "memoryMb": 1024,
       "timeoutSeconds": 15,
-      "reservedConcurrency": null
+      "reservedConcurrency": null,
+      "requestsPerSecond": 25,
+      "burst": 50
     },
     "search": {
       "enabled": false

@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import type { AstroConfig, AstroIntegration } from 'astro';
 import type { ResolvedEnvironment } from './config.ts';
 
@@ -12,7 +12,7 @@ const PORT = 8080;
 const RUN_SCRIPT = `#!/bin/bash
 export PORT="\${PORT:-${PORT}}" HOST="\${HOST:-127.0.0.1}" NODE_ENV=production
 cd "$(dirname "$0")"
-exec node server/entry.mjs
+exec node start.mjs
 `;
 
 /** Astro settings for a site that renders pages on request. */
@@ -46,7 +46,8 @@ export async function serverModeConfig(current: Pick<AstroConfig, 'session'>, en
 
 /**
  * Copies a server build into dist/lambda, the directory that is zipped for
- * Lambda: the server, the client files it can fall back to, and a start script.
+ * Lambda: the server, the client files it can fall back to, and the start
+ * script that checks requests came through Cloudflare.
  */
 export async function packageServer(dist: URL): Promise<void> {
   const out = new URL('lambda/', dist);
@@ -55,6 +56,7 @@ export async function packageServer(dist: URL): Promise<void> {
   await cp(new URL('server/', dist), new URL('server/', out), { recursive: true });
   await cp(new URL('client/', dist), new URL('client/', out), { recursive: true });
   await writeFile(new URL('package.json', out), '{ "type": "module" }\n');
+  await copyFile(new URL('../dist/server/start.mjs', import.meta.url), new URL('start.mjs', out));
   await writeFile(new URL('run.sh', out), RUN_SCRIPT);
   await chmod(new URL('run.sh', out), 0o755);
 }

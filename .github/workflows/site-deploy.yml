@@ -3,7 +3,9 @@ name: Site deploy
 # Reusable deploy for a site built on the framework. Applies Terraform (the
 # shared stack, then the environment), builds the site with the environment's
 # settings, uploads it to S3 with cache headers, purges Cloudflare's cache and
-# smoke tests the result. AWS access is through OIDC: no stored keys.
+# smoke tests the result. A server-rendered site (features.server) is also
+# deployed to its Lambda function, after its assets are in S3, so no page points
+# at an asset that isn't there yet. AWS access is through OIDC: no stored keys.
 #
 # The calling repo needs, per GitHub Environment (dev, staging, prod):
 #   variable AWS_ROLE_ARN          from infra/bootstrap's deploy_role_arns output
@@ -53,25 +55,17 @@ jobs:
           scope: '@adam-stott-dev'
       - run: pnpm install --frozen-lockfile
 
-      # The pipeline can't route visitors to the server function yet, and uploading
-      # this build to S3 would publish the server's code.
-      - name: Stop if the site is server-rendered
-        run: |
-          if [ "$(node -p 'require("./site.config.json").features?.server?.enabled === true')" = "true" ]; then
-            echo "::error::Server-rendered sites (features.server) can't be deployed by this workflow yet."
-            exit 1
-          fi
-
       - name: Read site config
         id: config
         run: |
           node -e '
             const c = require("./site.config.json");
-            const out = [`slug=${c.slug}`, `bucket=${c.aws.stateBucket}`, `region=${c.aws.region}`];
+            const out = [`server=${c.features?.server?.enabled === true}`, `api=${!!c.environments[process.env.DEPLOY_ENV]?.apiHostname}`, `slug=${c.slug}`, `bucket=${c.aws.stateBucket}`, `region=${c.aws.region}`];
             require("fs").appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
           '
 
       - name: Build the API
+        if: steps.config.outputs.api == 'true'
         run: pnpm --filter @site/api build
 
       - uses: aws-actions/configure-aws-credentials@v5
@@ -112,7 +106,9 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_OUTPUT, [
               `bucket=${o.bucket_name.value}`,
               `site_url=${o.site_url.value}`,
-              `api_url=${o.api_url.value}`,
+              `api_url=${o.api_url?.value ?? ""}`,
+              `server_function=${o.server_function_name?.value ?? ""}`,
+              `server_origin=${o.server_origin?.value ?? ""}`,
               `zone_id=${o.zone_id.value}`,
               `purge_hosts=${JSON.stringify(o.purge_hostnames.value)}`,
             ].join("\n") + "\n");
@@ -126,14 +122,54 @@ jobs:
       # Hashed assets never change, so browsers keep them for a year. HTML and
       # other files are cached at Cloudflare's edge for a day (s-maxage) but
       # always revalidated by browsers, and the purge below clears the edge.
+      #
+      # A server-rendered site's browser files are in dist/client. Nothing is deleted
+      # until the new version is live, because the old one may still link to it.
       - name: Upload to S3
         env:
           BUCKET: ${{ steps.outputs.outputs.bucket }}
+          FILES: ${{ steps.config.outputs.server == 'true' && 'web/dist/client' || 'web/dist' }}
+          DELETE: ${{ steps.config.outputs.server != 'true' && '--delete' || '' }}
         run: |
-          if [ -d web/dist/_astro ]; then
-            aws s3 sync web/dist/_astro "s3://$BUCKET/_astro" --cache-control "public, max-age=31536000, immutable" --no-progress
+          if [ -d "$FILES/_astro" ]; then
+            aws s3 sync "$FILES/_astro" "s3://$BUCKET/_astro" --cache-control "public, max-age=31536000, immutable" --no-progress
           fi
-          aws s3 sync web/dist "s3://$BUCKET" --delete --exclude "_astro/*" \
+          aws s3 sync "$FILES" "s3://$BUCKET" $DELETE --exclude "_astro/*" \
+            --cache-control "public, max-age=0, s-maxage=86400, must-revalidate" --no-progress
+
+      - name: Publish the server
+        if: steps.config.outputs.server == 'true'
+        env:
+          FUNCTION: ${{ steps.outputs.outputs.server_function }}
+        run: |
+          (cd web/dist/lambda && zip -qry "$RUNNER_TEMP/server.zip" .)
+          aws lambda update-function-code --function-name "$FUNCTION" --zip-file "fileb://$RUNNER_TEMP/server.zip" > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+          version=$(aws lambda publish-version --function-name "$FUNCTION" --description "$GITHUB_SHA" --query Version --output text)
+          aws lambda wait published-version-active --function-name "$FUNCTION" --qualifier "$version"
+
+          # Start the new version before visitors get it. The request has no origin
+          # secret, so a healthy server answers 403.
+          event='{"version":"2.0","routeKey":"$default","rawPath":"/","rawQueryString":"","headers":{"host":"deploy-check"},"requestContext":{"http":{"method":"GET","path":"/","protocol":"HTTP/1.1","sourceIp":"127.0.0.1","userAgent":"deploy"},"stage":"$default"},"isBase64Encoded":false}'
+          aws lambda invoke --function-name "$FUNCTION" --qualifier "$version" \
+            --cli-binary-format raw-in-base64-out --payload "$event" "$RUNNER_TEMP/check.json" > /dev/null
+          status=$(node -p 'require(process.env.RUNNER_TEMP + "/check.json").statusCode')
+          if [ "$status" != "403" ]; then
+            echo "::error::Version $version did not start properly, so visitors still get the previous one."
+            cat "$RUNNER_TEMP/check.json"
+            exit 1
+          fi
+
+          previous=$(aws lambda get-alias --function-name "$FUNCTION" --name live --query FunctionVersion --output text)
+          aws lambda update-alias --function-name "$FUNCTION" --name live --function-version "$version" > /dev/null
+          echo "Now serving version $version. To go back: aws lambda update-alias --function-name $FUNCTION --name live --function-version $previous" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove old files from S3
+        if: steps.config.outputs.server == 'true'
+        env:
+          BUCKET: ${{ steps.outputs.outputs.bucket }}
+        run: |
+          aws s3 sync web/dist/client "s3://$BUCKET" --delete --exclude "_astro/*" \
             --cache-control "public, max-age=0, s-maxage=86400, must-revalidate" --no-progress
 
       - name: Purge Cloudflare cache
@@ -151,7 +187,7 @@ jobs:
           SITE_URL: ${{ steps.outputs.outputs.site_url }}
           API_URL: ${{ steps.outputs.outputs.api_url }}
         run: |
-          for url in "$SITE_URL/" "$API_URL/health"; do
+          for url in "$SITE_URL/" ${API_URL:+"$API_URL/health"}; do
             for i in 1 2 3 4 5 6; do
               if curl -fsS -o /dev/null "$url"; then echo "OK $url"; continue 2; fi
               echo "Waiting for $url ($i)"; sleep 10
@@ -159,10 +195,22 @@ jobs:
             echo "::error::$url did not respond"; exit 1
           done
 
+      - name: Check the server refuses requests that skip Cloudflare
+        if: steps.config.outputs.server == 'true'
+        env:
+          SITE_URL: ${{ steps.outputs.outputs.site_url }}
+          ORIGIN: ${{ steps.outputs.outputs.server_origin }}
+        run: |
+          status=$(curl -sS --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' --connect-to "::$ORIGIN:443" "$SITE_URL/")
+          if [ "$status" != "403" ]; then
+            echo "::error::A direct request to the origin got $status instead of 403."
+            exit 1
+          fi
+
       - name: Summary
         run: |
           {
             echo "### Deployed ${{ inputs.environment }}"
             echo "- Site: ${{ steps.outputs.outputs.site_url }}"
-            echo "- API: ${{ steps.outputs.outputs.api_url }}"
+            if [ -n "${{ steps.outputs.outputs.api_url }}" ]; then echo "- API: ${{ steps.outputs.outputs.api_url }}"; fi
           } >> "$GITHUB_STEP_SUMMARY"

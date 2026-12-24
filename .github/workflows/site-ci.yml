@@ -95,7 +95,7 @@ jobs:
         run: terraform fmt -check -recursive infra
       - name: Validate
         run: |
-          mkdir -p api/dist && touch api/dist/index.mjs
+          if [ -d api ]; then mkdir -p api/dist && touch api/dist/index.mjs; fi
           for stack in bootstrap shared site; do
             terraform -chdir=infra/$stack init -backend=false -input=false >/dev/null
             terraform -chdir=infra/$stack validate

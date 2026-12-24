@@ -187,12 +187,18 @@ importers:
       '@astrojs/node':
         specifier: ^11.2.2
         version: 11.2.2(astro@7.5.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))
+      '@aws-sdk/client-ssm':
+        specifier: ^3.1194.0
+        version: 3.1194.0
       '@types/node':
         specifier: ^22.19.0
         version: 22.20.8
       astro:
         specifier: ^7.5.2
         version: 7.5.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

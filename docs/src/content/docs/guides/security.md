@@ -44,6 +44,17 @@ There are two layers:
 
 The free plan allows one rate limiting rule per zone that matches on path only, with a 10 second window, so the rule covers every environment of the site. For longer windows or more rules you'd need a paid Cloudflare plan.
 
+## The origin secret
+
+A server-rendered site's API Gateway address is reachable from the internet, so the server only answers requests that carry a secret header Cloudflare adds. Anything else gets a 403 before the site runs. API Gateway can't check the header itself, so a refused request still costs one very short Lambda run, and the `requestsPerSecond` limit covers those too.
+
+Terraform makes two secrets for each environment and keeps them in SSM. Cloudflare sends one and the server accepts both. To replace the one in use without refusing any visitors:
+
+1. Set `features.server.originSecret` to `"b"` and apply the shared stack.
+2. Replace the old one: `pnpm tf shared apply -replace='module.shared.random_password.origin["prod-a"]'`.
+
+Next time, go from `b` to `a`. Running copies of the server pick up a new secret within a minute of first seeing it.
+
 ## WAF rules
 
-Custom WAF rules block requests that a static site never needs: methods other than `GET` and `HEAD` on the site hostnames, and common probe paths such as `/wp-admin`, `/.env` and `/.git`.
+Custom WAF rules block requests that a static site never needs: methods other than `GET` and `HEAD` on static site hostnames, and common probe paths such as `/wp-admin`, `/.env` and `/.git`.

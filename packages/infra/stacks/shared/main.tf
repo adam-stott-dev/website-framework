@@ -17,6 +17,12 @@ variable "redirects" {
   default = []
 }
 
+variable "public_files" {
+  description = "Files in the site's web/public folder, relative to it. On server-rendered sites Cloudflare fetches these from S3."
+  type        = set(string)
+  default     = []
+}
+
 data "cloudflare_zone" "this" {
   filter = {
     name = var.config.domain
@@ -28,22 +34,24 @@ locals {
   features = try(var.config.features, {})
   tags     = { site = local.slug, managed-by = "terraform" }
 
-  previews_on  = try(local.features.previews.enabled, false)
+  server_on = try(local.features.server.enabled, false)
+  # Previews of server-rendered sites aren't supported yet.
+  previews_on  = try(local.features.previews.enabled, false) && !local.server_on
   preview_host = local.previews_on ? local.features.previews.hostname : null
 
   site_hosts = concat([for e in values(var.config.environments) : e.siteHostname], local.previews_on ? [local.preview_host] : [])
-  api_hosts  = [for e in values(var.config.environments) : e.apiHostname]
-  prod_hosts = try([var.config.environments.prod.siteHostname, var.config.environments.prod.apiHostname], [])
+  api_hosts  = compact([for e in values(var.config.environments) : try(e.apiHostname, null)])
+  prod_hosts = compact([try(var.config.environments.prod.siteHostname, null), try(var.config.environments.prod.apiHostname, null)])
 
   contact_on   = try(local.features.contactForm.enabled, false)
   analytics_cf = try(local.features.analytics.provider, "none") == "cloudflare"
   alarm_email  = try(local.features.monitoring.alarmEmail, "")
   budget_usd   = try(local.features.monitoring.monthlyBudgetUsd, 0)
   uptime_envs  = [for e in try(local.features.monitoring.uptimeIn, ["prod"]) : e if contains(keys(var.config.environments), e)]
-  uptime_urls = flatten([for e in local.uptime_envs : [
-    "https://${var.config.environments[e].siteHostname}/",
-    "https://${var.config.environments[e].apiHostname}/health",
-  ]])
+  uptime_urls = flatten([for e in local.uptime_envs : concat(
+    ["https://${var.config.environments[e].siteHostname}/"],
+    try(["https://${var.config.environments[e].apiHostname}/health"], []),
+  )])
 
   maintenance_hosts = [for e in try(local.features.maintenance.environments, []) : var.config.environments[e].siteHostname if contains(keys(var.config.environments), e)]
 
@@ -87,6 +95,38 @@ locals {
   ))
 }
 
+# ---- Server-rendered sites (features.server) ----
+
+locals {
+  server_environments = local.server_on ? var.config.environments : {}
+
+  # These regions' S3 website endpoints use a dash (s3-website-eu-west-1). The rest use a dot.
+  dash_regions     = ["us-east-1", "us-west-1", "us-west-2", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "eu-west-1", "sa-east-1"]
+  website_endpoint = "s3-website${contains(local.dash_regions, var.config.aws.region) ? "-" : "."}${var.config.aws.region}.amazonaws.com"
+
+  # Folders are matched whole and files one by one, which keeps the rule short.
+  public_paths = distinct([for f in sort(var.public_files) :
+    "/${replace(urlencode(split("/", f)[0]), "+", "%20")}${length(split("/", f)) > 1 ? "/" : ""}"
+  ])
+}
+
+# Two secrets per environment. Cloudflare sends one and the server accepts both,
+# so the other can be replaced without any request being refused.
+resource "random_password" "origin" {
+  for_each = { for pair in setproduct(keys(local.server_environments), ["a", "b"]) : "${pair[0]}-${pair[1]}" => pair }
+  length   = 48
+  special  = false
+}
+
+resource "aws_ssm_parameter" "origin_secrets" {
+  for_each    = local.server_environments
+  name        = "/${local.slug}/${each.key}/origin-secrets"
+  description = "Secrets that prove a request to the ${each.key} site came through Cloudflare"
+  type        = "SecureString"
+  value       = join(",", [random_password.origin["${each.key}-a"].result, random_password.origin["${each.key}-b"].result])
+  tags        = local.tags
+}
+
 module "zone" {
   source                  = "../../modules/cloudflare-zone"
   zone_id                 = data.cloudflare_zone.this.id
@@ -98,6 +138,11 @@ module "zone" {
   content_security_policy = try(local.features.security.contentSecurityPolicy, "") == "off" ? null : local.csp
   redirects               = var.redirects
   maintenance_hostnames   = local.maintenance_hosts
+  server_sites            = { for e in values(local.server_environments) : e.siteHostname => { asset_host = "${e.siteHostname}.${local.website_endpoint}" } }
+  server_asset_paths      = concat(["/_astro/"], local.public_paths)
+  origin_secrets = { for name, e in local.server_environments :
+    e.siteHostname => random_password.origin["${name}-${coalesce(try(local.features.server.originSecret, null), "a")}"].result
+  }
 }
 
 module "email" {
@@ -146,6 +191,11 @@ module "budget" {
 
 output "zone_id" {
   value = data.cloudflare_zone.this.id
+}
+
+output "origin_secret_parameters" {
+  description = "For each server-rendered environment, the SSM parameter holding its origin secrets."
+  value       = { for name, p in aws_ssm_parameter.origin_secrets : name => { name = p.name, arn = p.arn } }
 }
 
 output "ses_identity_arn" {

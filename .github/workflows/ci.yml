@@ -99,13 +99,21 @@ jobs:
         with:
           terraform_wrapper: false
       - name: Format
-        run: terraform fmt -check -recursive packages/infra template/infra examples/showcase/infra
-      - name: Validate every module and stack, and the template's and showcase's roots
+        run: terraform fmt -check -recursive packages/infra template/infra examples/showcase/infra examples/server/infra
+      - name: Validate every module and stack, and the template's and examples' roots
         run: |
           for api in template/api examples/showcase/api; do mkdir -p "$api/dist" && touch "$api/dist/index.mjs"; done
-          for dir in packages/infra/modules/* packages/infra/stacks/* template/infra/* examples/showcase/infra/*; do
+          for dir in packages/infra/modules/* packages/infra/stacks/* template/infra/* examples/showcase/infra/* examples/server/infra/*; do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false > /dev/null
             terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+      # Plans with mocked providers, so no cloud account is involved.
+      - name: Test the modules and stacks
+        run: |
+          for tests in packages/infra/*/*/tests; do
+            echo "::group::$tests"
+            terraform -chdir="$(dirname "$tests")" test
             echo "::endgroup::"
           done
