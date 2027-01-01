@@ -1,6 +1,6 @@
 {
   "name": "@adam-stott-dev/create-site",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Creates a new website from the framework's starter template: npm create @adam-stott-dev/site my-site",
   "license": "MIT",
   "type": "module",
