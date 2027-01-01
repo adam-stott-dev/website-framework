@@ -79,6 +79,10 @@ export function createRouter<R extends RouteMap>(routes: R, handlers: Handlers<R
       error: (m: string, f?: Record<string, unknown>) => logger.error(m, { requestId, path, ...f }),
     };
 
+    // API Gateway's catch-all route passes CORS preflight requests here and adds
+    // the CORS headers to the reply. Browsers only accept a 2xx status.
+    if (method === 'OPTIONS') return { statusCode: 204 };
+
     try {
       const matches = table.filter((r) => r.route.path === path);
       if (matches.length === 0) throw new HttpError(404, 'not_found', `No route for ${path}`);
