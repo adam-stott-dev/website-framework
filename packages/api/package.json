@@ -1,6 +1,6 @@
 {
   "name": "@adam-stott-dev/site-api",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "description": "Toolkit for a site's AWS Lambda API: typed router, validation, logging, SSM secrets, Turnstile, the SES contact form and Cognito auth.",
   "license": "MIT",
   "type": "module",
