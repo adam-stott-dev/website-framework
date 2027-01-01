@@ -56,6 +56,11 @@ describe('createRouter', () => {
     expect((await call('GET', '/greet')).status).toBe(405);
   });
 
+  it('accepts CORS preflight requests', async () => {
+    expect((await call('OPTIONS', '/greet')).status).toBe(204);
+    expect((await call('OPTIONS', '/me')).status).toBe(204);
+  });
+
   it('protects auth routes', async () => {
     expect((await call('GET', '/me')).status).toBe(401);
     expect(await call('GET', '/me', undefined, { authorization: 'Bearer good' })).toEqual({ status: 200, body: { id: 'user-1' } });
