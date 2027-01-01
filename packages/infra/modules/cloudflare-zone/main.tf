@@ -33,13 +33,19 @@ variable "rate_limit_requests" {
 }
 
 variable "redirects" {
-  description = "Redirects for site hosts. `from` is a path, or a path ending in * to match everything under it (the matched part replaces $${1} in `to`). The free plan allows 10 redirect rules, one of which maintenance mode uses."
+  description = "Redirects for site hosts. `from` is a path, or a path ending in * to match everything under it (the matched part replaces $${1} in `to`). The free plan allows 10 redirect rules, one of which maintenance mode uses. Each site host in hostname_redirects uses one too."
   type = list(object({
     from   = string
     to     = string
     status = optional(number, 301)
   }))
   default = []
+}
+
+variable "hostname_redirects" {
+  description = "Extra hostnames that redirect (301) to a site host, keeping the path: { \"example.com\" = [\"www.example.com\"] }. Each gets a DNS record."
+  type        = map(list(string))
+  default     = {}
 }
 
 variable "maintenance_hostnames" {
@@ -235,9 +241,22 @@ resource "cloudflare_ruleset" "rate_limit" {
   }]
 }
 
-# Redirects (for moving an old site) and maintenance mode share Cloudflare's
-# single-redirect phase. Rules run in order and the first match wins, so
-# maintenance comes first.
+# Hostnames that only redirect, such as www. Cloudflare answers them itself, so
+# they point at 100::, an address that discards traffic.
+resource "cloudflare_dns_record" "hostname_redirect" {
+  for_each = toset(flatten(values(var.hostname_redirects)))
+  zone_id  = var.zone_id
+  name     = each.value
+  type     = "AAAA"
+  content  = "100::"
+  proxied  = true
+  ttl      = 1
+  comment  = "Redirects to the site (website framework)"
+}
+
+# Redirects (for moving an old site, or from www) and maintenance mode share
+# Cloudflare's single-redirect phase. Rules run in order and the first match
+# wins, so maintenance comes first.
 locals {
   maint_set = join(" ", [for h in var.maintenance_hostnames : "${local.quote}${h}${local.quote}"])
 
@@ -255,6 +274,21 @@ locals {
     }
     enabled = true
   }]
+
+  hostname_redirect_rules = [for target, hosts in var.hostname_redirects : {
+    ref         = "hostname_${replace(target, ".", "_")}"
+    description = "Redirect to ${target}"
+    expression  = "(http.host in {${join(" ", [for h in hosts : "${local.quote}${h}${local.quote}"])}})"
+    action      = "redirect"
+    action_parameters = {
+      from_value = {
+        status_code           = 301
+        preserve_query_string = true
+        target_url            = { expression = "concat(\"https://${target}\", http.request.uri.path)" }
+      }
+    }
+    enabled = true
+  } if length(hosts) > 0]
 
   redirect_rules = [for i, r in var.redirects : {
     ref         = "redirect_${i}"
@@ -281,13 +315,13 @@ locals {
 }
 
 resource "cloudflare_ruleset" "redirects" {
-  count       = length(local.maintenance_rules) + length(local.redirect_rules) > 0 ? 1 : 0
+  count       = length(local.maintenance_rules) + length(local.hostname_redirect_rules) + length(local.redirect_rules) > 0 ? 1 : 0
   zone_id     = var.zone_id
   name        = "Website framework: redirects"
-  description = "Maintenance mode and redirects from redirects.json"
+  description = "Maintenance mode, redirect hostnames and redirects from redirects.json"
   kind        = "zone"
   phase       = "http_request_dynamic_redirect"
-  rules       = concat(local.maintenance_rules, local.redirect_rules)
+  rules       = concat(local.maintenance_rules, local.hostname_redirect_rules, local.redirect_rules)
 }
 
 output "content_security_policy" {

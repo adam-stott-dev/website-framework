@@ -97,6 +97,7 @@ module "zone" {
   rate_limit_requests     = try(local.features.security.rateLimitPerTenSeconds, 5)
   content_security_policy = try(local.features.security.contentSecurityPolicy, "") == "off" ? null : local.csp
   redirects               = var.redirects
+  hostname_redirects      = { for e in values(var.config.environments) : e.siteHostname => e.redirectHostnames if length(try(e.redirectHostnames, [])) > 0 }
   maintenance_hostnames   = local.maintenance_hosts
 }
 

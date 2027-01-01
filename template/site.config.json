@@ -33,7 +33,10 @@
     },
     "prod": {
       "siteHostname": "example.com",
-      "apiHostname": "api.example.com"
+      "apiHostname": "api.example.com",
+      "redirectHostnames": [
+        "www.example.com"
+      ]
     }
   },
   "features": {
