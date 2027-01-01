@@ -22,6 +22,7 @@ test('configures a copy of the template', () => {
   const config = JSON.parse(readFileSync(join(dir, 'site.config.json'), 'utf8'));
   assert.equal(config.environments.prod.siteHostname, 'acme.test');
   assert.equal(config.environments.dev.apiHostname, 'api-dev.acme.test');
+  assert.deepEqual(config.environments.prod.redirectHostnames, ['www.acme.test']);
   assert.equal(config.aws.stateBucket, 'acme-bakery-tfstate');
 
   const web = JSON.parse(readFileSync(join(dir, 'web/package.json'), 'utf8'));

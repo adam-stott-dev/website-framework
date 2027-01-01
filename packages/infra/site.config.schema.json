@@ -77,6 +77,14 @@
           },
           "apiHostname": {
             "type": "string"
+          },
+          "redirectHostnames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true,
+            "description": "Extra hostnames that redirect to siteHostname, e.g. [\"www.example.com\"]. The shared stack creates their DNS records."
           }
         }
       }

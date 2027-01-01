@@ -14,7 +14,7 @@ description: Every setting in site.config.json.
 | `github.repository` | The `owner/repo` allowed to assume the deploy roles |
 | `aws.region`, `aws.stateBucket` | Where everything lives and where Terraform state goes |
 | `cloudflare.accountId` | For Turnstile and Web Analytics |
-| `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod |
+| `environments.<env>` | `siteHostname` and `apiHostname` for each of dev, staging and prod, and optional `redirectHostnames` such as `www`. See [Site features](../site-features/#www-and-other-hostnames) |
 | `legal` | `operator`, `contactEmail`, `postalAddress`, `jurisdiction`, `lastUpdated`: fills the privacy and cookie policy pages. See [Site features](../site-features/#privacy-and-cookie-policies) |
 
 ## Feature switches

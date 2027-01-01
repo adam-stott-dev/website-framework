@@ -38,7 +38,7 @@ export function configureSite(dir, answers, versions) {
     c.environments = {
       dev: { siteHostname: `dev.${domain}`, apiHostname: `api-dev.${domain}` },
       staging: { siteHostname: `staging.${domain}`, apiHostname: `api-staging.${domain}` },
-      prod: { siteHostname: domain, apiHostname: `api.${domain}` },
+      prod: { siteHostname: domain, apiHostname: `api.${domain}`, redirectHostnames: [`www.${domain}`] },
     };
     c.features.contactForm.toEmail = `hello@${domain}`;
     c.features.contactForm.fromEmail = `no-reply@${domain}`;

@@ -10,7 +10,8 @@ export interface SiteConfig {
   github: { repository: string };
   aws: { region: string; stateBucket: string };
   cloudflare: { accountId: string };
-  environments: Record<string, { siteHostname: string; apiHostname: string }>;
+  /** redirectHostnames, such as www, redirect to siteHostname. */
+  environments: Record<string, { siteHostname: string; apiHostname: string; redirectHostnames?: string[] }>;
   legal?: SiteLegal;
   features?: SiteFeatures;
 }

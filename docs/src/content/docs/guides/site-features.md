@@ -46,7 +46,23 @@ List redirects in `redirects.json` at the root of the site:
 
 The shared stack turns them into Cloudflare redirect rules, so they run at the edge before anything reaches S3. A `*` at the end of `from` matches the rest of the path, and `${1}` puts it into `to`. `status` defaults to 301 (permanent). They apply on every environment's hostname. This is useful when you move an old site onto the framework.
 
-The free Cloudflare plan allows 10 dynamic redirect rules per zone, and maintenance mode uses one when it's on. For hundreds of redirects, use Cloudflare's Bulk Redirects instead.
+The free Cloudflare plan allows 10 dynamic redirect rules per zone. Maintenance mode uses one when it's on, and so does each environment with `redirectHostnames`. For hundreds of redirects, use Cloudflare's Bulk Redirects instead.
+
+## www and other hostnames
+
+To send `www` to the main address, list it in `redirectHostnames` in `site.config.json`:
+
+```json
+"prod": {
+  "siteHostname": "example.com",
+  "apiHostname": "api.example.com",
+  "redirectHostnames": ["www.example.com"]
+}
+```
+
+The shared stack creates a DNS record for each one and a permanent (301) redirect that keeps the path and query string. New sites start with `www` set up. Before adding a hostname to an existing site, delete any DNS record it already has in Cloudflare, or the deploy fails.
+
+Hostnames must be in the site's Cloudflare zone.
 
 ## Privacy and cookie policies
 
